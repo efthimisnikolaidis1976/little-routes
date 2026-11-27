@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Routes</title>
+<meta name="description" content="Family days that flow: naps, meals, playgrounds and real places nearby.">
+<meta name="theme-color" content="#ff6047">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;700&family=Commissioner:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, calm, a parent's co-pilot — short sentences, no fuss.
+   IDEA: a children's picture-book route map that redraws itself for this moment.
+   PICTURE: one SVG landscape — sky, hills, winding road, car or stroller — that changes with sleep, hunger, weather, hour.
+   COLOUR and TYPE: tomato #ff6047 dominant, ink plum #2a2540 support, sun #ffc23d accent; Comfortaa titles + Commissioner body (both Greek).
+   LAYOUT: scene + "right now" controls first, then best moves, then the flow of the next hours, then real places from Claude. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fff8f1,#17142a);--card:light-dark(#ffffff,#221e38);--ink:light-dark(#2a2540,#f5efff);--soft:light-dark(#6d6585,#b7aed3);
+--line:light-dark(#efe3d6,#352f52);--tom:#ff6047;--tomInk:light-dark(#d2412a,#ff8a74);--sun:#ffc23d;--plum:#2a2540;--chip:light-dark(#fff0e6,#2d2748)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Commissioner,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand{font-family:Comfortaa,Commissioner,sans-serif;font-weight:700;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:clamp(22px,2.6vw,30px)}h3{font-size:18px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{display:flex;align-items:center;gap:12px;padding:16px 0;flex-wrap:wrap}
+.brand{font-size:22px;display:flex;align-items:center;gap:8px;margin-inline-end:auto}
+.brand i{width:34px;height:34px;border-radius:50%;background:var(--tom);display:grid;place-items:center}
+button,input,select{font:inherit;color:inherit}
+.btn{min-height:44px;border-radius:999px;border:2px solid var(--line);background:var(--card);padding:8px 16px;cursor:pointer;font-weight:600}
+.btn.main{background:var(--tom);border-color:var(--tom);color:#fff}
+.btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px;align-items:stretch;padding-bottom:28px}
+.scene{border-radius:28px;overflow:hidden;position:relative;min-height:340px;background:#ffd9c2}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.scene .cap{position:absolute;left:22px;right:22px;top:20px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+.scene .cap h1{color:#fff}.scene .cap p{margin:6px 0 0;font-weight:600}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-direction:column;gap:6px}.row>span{font-size:14px;font-weight:600;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--chip);cursor:pointer;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#fff}
+:root[data-theme=dark] .chip[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2a2540}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .chip[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#2a2540}}
+input[type=text],input[type=time],input[type=number],select{min-height:44px;font-size:16px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:8px 12px;width:100%}
+.locrow{display:flex;gap:8px}.locrow input{flex:1}.locrow .btn{white-space:nowrap}
+#liveFrame{position:absolute;inset:0;width:100%;height:100%;border:0}
+.placechip{font-size:14px;font-weight:600;color:var(--tomInk);min-height:1.2em}.placechip.muted{color:var(--soft)}
+.nudge{background:var(--chip);border-radius:16px;padding:10px 14px;font-size:15px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.nudge[hidden]{display:none}
+.band{padding:28px 0}
+.sechead{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.sechead p{margin:4px 0 0;color:var(--soft)}
+.moves{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.move{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.move.top{border-color:var(--tom)}
+.move .k{font-size:13px;font-weight:700;color:var(--tomInk)}
+.move p{margin:0}.move .adult{font-size:14px;background:var(--chip);border-radius:12px;padding:8px 10px}.fad{display:block;font-size:14px!important;color:var(--tomInk)!important;font-weight:600}.move .tip{font-size:14px;color:var(--soft)}
+.move a,.place a{margin-top:auto;font-weight:700;color:var(--tomInk);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.move a:hover,.place a:hover{text-decoration:underline}
+.flow{list-style:none;margin:0;padding:0;border-inline-start:4px dotted var(--tom);margin-inline-start:70px}
+.flow li{position:relative;padding:0 0 22px 22px}
+.flow li::before{content:"";position:absolute;left:-12px;top:4px;width:20px;height:20px;border-radius:50%;background:var(--card);border:4px solid var(--tom)}
+.flow li.nap::before{border-color:#7c6cf0}.flow li.meal::before{border-color:var(--sun)}
+.flow time{position:absolute;left:-86px;top:0;width:64px;text-align:right;font-weight:700;white-space:nowrap}
+.flow b{display:block}.flow span{color:var(--soft);font-size:15px}
+.ask{background:var(--plum);color:#fff;border-radius:28px;padding:clamp(20px,3vw,36px)}
+.ask h2{color:#fff}.ask p{color:#d9d2f0}
+.places{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:18px}
+.place{background:#fff;color:#2a2540;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.place p{margin:0;font-size:15px}.ask .place p{color:#2a2540}.place .meta{font-size:13px;font-weight:700;color:#d2412a}
+.place a{color:#d2412a}
+.status{margin-top:12px;font-weight:600}
+.shade{position:fixed;inset:0;background:rgba(20,16,40,.55);display:grid;place-items:center;padding:16px;z-index:9}
+.shade[hidden]{display:none}
+.dlg{background:var(--card);border-radius:24px;max-width:640px;width:100%;max-height:92vh;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:14px}
+.kid{border:2px solid var(--line);border-radius:18px;padding:12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.kid label,.grid2 label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:var(--soft)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dlgfoot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--plum);color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;z-index:10}
+.toast[hidden]{display:none}
+.calpick{display:flex;flex-wrap:wrap;gap:8px}
+.glist{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.glist li{display:flex;justify-content:space-between;gap:4px 12px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:8px 14px;flex-wrap:wrap}
+.glist time{font-weight:700;white-space:nowrap;margin-inline-end:8px}
+.glist a,.glist .done{font-weight:700;color:var(--tomInk);min-height:44px;display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap}
+.glist .done{color:var(--soft)}
+.accepted{margin:0 0 14px;font-weight:700;color:var(--tomInk)}
+.fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.mapbox{background:var(--card);border:2px solid var(--line);border-radius:28px;overflow:hidden}
+#mapFig{min-height:440px;background:light-dark(#fdeedd,#1e1a33)}
+.scrub{display:flex;gap:12px;align-items:center;padding:10px 16px;border-top:2px solid var(--line)}
+.scrub input{flex:1;accent-color:var(--tom);min-height:44px}.scrub span{font-weight:700;white-space:nowrap;min-width:48px;text-align:right}
+.tripcard{background:var(--card);border:2px solid var(--line);border-radius:28px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.tripcard .status{margin:0}
+.nowc{display:flex;flex-direction:column;gap:2px}.nowc small{font-weight:700;color:var(--tomInk)}.nowc b{font-family:Comfortaa,sans-serif;font-size:20px;line-height:1.2}
+.passing{background:var(--sun);color:#2a2540;border-radius:18px;padding:12px 14px}.passing b{display:block}
+.stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.stops li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px}
+.stops .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--chip);border:2px solid var(--line)}
+.stops li.done .n{background:var(--tom);border-color:var(--tom);color:#fff}.stops li.cur .n{background:var(--plum);border-color:var(--plum);color:#fff}
+.stops li.done span{color:var(--soft)}.stops time{font-weight:700;font-size:14px;white-space:nowrap}
+.livelink{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.navlink{font-weight:700;color:var(--tomInk);text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.tline{font-size:14px;margin-top:6px}.tline a{color:var(--tomInk);font-weight:700}.tsmall{display:block;font-size:12.5px;color:var(--soft);line-height:1.35}
+.dist{display:flex;flex-direction:column;gap:6px}.drow{display:flex;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;align-items:baseline}.drow b{font-family:Comfortaa,sans-serif;font-size:20px;white-space:nowrap}.drow span{font-size:14px;color:var(--soft);white-space:nowrap}
+.dbar{height:10px;border-radius:99px;background:var(--chip);overflow:hidden}.dbar i{display:block;height:100%;background:var(--tom);border-radius:99px;transition:width .4s}.dist small{font-size:13px;color:var(--soft)}
+.mnote{margin:0;font-size:13px;color:var(--soft)}
+.poi{transform-box:fill-box;transform-origin:center;transition:transform .4s ease,opacity .4s}
+@media (prefers-reduced-motion:reduce){.poi{transition:none}}
+@media(max-width:860px){.mapgrid{grid-template-columns:minmax(0,1fr)}#mapFig{min-height:340px}}
+footer{padding:28px 0 40px;color:var(--soft);font-size:14px}
+.car{transition:transform .8s ease}
+@media (prefers-reduced-motion:reduce){.car{transition:none}}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.scene{min-height:260px}}
+@media(max-width:600px){.flow{margin-inline-start:62px}.flow time{left:-78px;width:56px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 19c3-1 3-5 7-6s4-5 7-7"/><circle cx="5" cy="19" r="1.6" fill="#fff"/><circle cx="19" cy="6" r="1.6" fill="#fff"/></svg></i>little routes</div>
+  <button class="btn" id="langBtn" type="button">Ελληνικά</button>
+  <button class="btn" id="famBtn" type="button" data-t="family">My family</button>
+</header>
+
+<section class="hero">
+  <div class="scene" id="scene" aria-hidden="true"><svg id="sceneSvg" viewBox="0 0 600 600" preserveAspectRatio="xMidYMax slice"></svg>
+    <div class="cap"><h1 id="headline">Right now</h1><p id="subline"></p></div></div>
+  <div class="panel">
+    <div class="row"><span data-t="where">Where are you?</span>
+      <div class="locrow"><input type="text" id="loc" list="locList" autocomplete="off" placeholder="e.g. Nafplio, Greece"><button class="btn" id="gpsLoc" type="button" data-t="useLoc">Use my location</button></div><datalist id="locList"></datalist><div class="placechip" id="placeChip" role="status"></div></div>
+    <div class="row"><span data-t="kidsAre">The kids are…</span><div class="chips" id="cSleep"></div></div>
+    <div class="row" id="whereRow"><span data-t="sleepWhere">Sleeping in the…</span><div class="chips" id="cSleepWhere"></div></div>
+    <div class="row" id="moodRow"><span data-t="mood">How are they?</span><div class="chips" id="cMood"></div></div>
+    <div class="row"><span data-t="weather">Weather</span><div class="chips" id="cWeather"></div></div>
+    <div class="row"><span data-t="move">Getting around</span><div class="chips" id="cMove"></div></div>
+    <div class="row"><span data-t="time">Time we have</span><div class="chips" id="cTime"></div></div>
+    <div class="nudge" id="nudge" hidden></div>
+  </div>
+</section>
+</div>
+
+<section class="band"><div class="wrap">
+  <div class="sechead"><div><h2 data-t="bestTitle">Best moves right now</h2><p id="bestWhy"></p></div></div>
+  <div class="moves" id="moves"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div class="sechead"><div><h2 data-t="flowTitle">Your next hours</h2><p data-t="flowSub">Built around naps and meals, so nobody melts down.</p></div>
+    <div class="chips"><button class="btn" id="copyBtn" type="button" data-t="copy">Copy plan</button><button class="btn main" id="acceptBtn" type="button" data-t="accept">Accept plan</button></div></div>
+  <p class="accepted" id="acceptedNote" hidden></p>
+  <ol class="flow" id="flow"></ol>
+</div></section>
+
+<section class="band" id="mapBand"><div class="wrap">
+  <div class="sechead"><div><h2 data-t="mapTitle">Live map</h2><p data-t="mapSub">Follows the clock once your plan starts, and pops up what you pass on the way.</p></div>
+    <div class="chips"><button class="btn" id="replayBtn" type="button">Replay day</button><button class="btn main" id="startBtn" type="button" data-t="startPlan">Start plan</button></div></div>
+  <div class="mapgrid">
+    <div class="mapbox"><div class="fig" id="mapFig"><svg id="mapSvg" role="img" aria-label="Trip map"></svg><iframe id="liveFrame" title="Live street map" allow="geolocation" hidden></iframe></div>
+      <div class="scrub"><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time"><span id="scrubTime"></span></div></div>
+    <aside class="tripcard">
+      <div class="status" id="mapStatus" role="status"></div>
+      <div class="dist" id="distCard" hidden></div>
+      <div id="nowCard"></div>
+      <div class="passing" id="passCard" hidden></div>
+      <ol class="stops" id="stopList"></ol>
+      <a class="btn main livelink" id="liveLink" href="#" target="_blank" rel="noopener" hidden data-t="openLive">Open live map (real streets + GPS) →</a>
+      <a class="navlink" id="navLink" href="#" target="_blank" rel="noopener" hidden data-t="navigate">Navigate in Google Maps →</a>
+      <p class="mnote" id="mapNote"></p>
+    </aside>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap"><div class="ask">
+  <h2 data-t="askTitle">Find real places near you</h2>
+  <p id="askSub" data-t="askSub">Claude picks specific spots for this exact moment — quiet roads for a sleeping baby, tavernas with a playground at lunch.</p>
+  <button class="btn main" id="askBtn" type="button" data-t="askBtn">Suggest places</button>
+  <div class="status" id="askStatus" role="status"></div>
+  <div class="places" id="places"></div>
+</div></div></section>
+
+<div class="wrap"><footer><span data-t="foot">Suggestions are ideas, not guarantees — check opening hours, age limits and stroller access before you go.</span> · <a href="privacy.html" style="color:inherit" data-t="privacy">Privacy</a></footer></div>
+
+<div class="shade" id="shade" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <h2 id="dlgTitle" data-t="famTitle">Your family's rhythm</h2>
+  <p data-t="famSub" style="margin:0;color:var(--soft)">Nap and meal times let Little Routes see what's coming before it happens.</p>
+  <div id="kids"></div>
+  <button class="btn" id="addKid" type="button" data-t="addKid">+ Add a child</button>
+  <div class="grid2">
+    <label><span data-t="lunch">Lunch</span><input type="time" id="fLunch"></label>
+    <label><span data-t="dinner">Dinner</span><input type="time" id="fDinner"></label>
+    <label><span data-t="dogs">Dogs with you</span><input type="number" min="0" max="5" id="fDogs"></label>
+    <label><span data-t="stroller">Stroller with you</span><select id="fStroller"><option value="1" data-t="yes">Yes</option><option value="0" data-t="no">No</option></select></label>
+  </div>
+  <div class="dlgfoot"><button class="btn" id="cancelFam" type="button" data-t="cancel">Cancel</button><button class="btn main" id="saveFam" type="button" data-t="save">Save</button></div>
+</div></div>
+<div class="shade" id="calShade" hidden><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="calTitle">
+  <h2 id="calTitle" data-t="calTitle">Add the plan to your calendar</h2>
+  <p data-t="calSub" style="margin:0;color:var(--soft)">Every step gets its time, place and a note. Pick your calendar.</p>
+  <div class="calpick" id="calPick"></div>
+  <div class="status" id="calStatus" role="status"></div>
+  <ul class="glist" id="gList"></ul>
+  <div class="dlgfoot"><button class="btn main" id="calClose" type="button" data-t="done">Done</button></div>
+</div></div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+{
+const T={en:{family:'My family',where:'Where are you?',kidsAre:'The kids are…',sleepWhere:'Sleeping in the…',mood:'How are they?',weather:'Weather',move:'Getting around',time:'Time we have',bestTitle:'Best moves right now',flowTitle:'Your next hours',flowSub:'Built around naps and meals, so nobody melts down.',copy:'Copy plan',askTitle:'Find real places near you',askSub:'Claude picks specific spots for this exact moment — quiet roads for a sleeping baby, tavernas with a playground at lunch.',askBtn:'Suggest places',foot:'Suggestions are ideas, not guarantees — check opening hours, age limits and stroller access before you go.',famTitle:"Your family's rhythm",famSub:"Nap and meal times let Little Routes see what's coming before it happens.",addKid:'+ Add a child',lunch:'Lunch',dinner:'Dinner',dogs:'Dogs with you',stroller:'Stroller with you',yes:'Yes',no:'No',cancel:'Cancel',save:'Save',
+asleep:'Asleep',awake:'Awake',car:'Car',stroller2:'Stroller',hungry:'Hungry',energetic:'Full of energy',tired:'Tired',cranky:'Cranky',toilet:'Need a toilet',sunny:'Sunny',hot:'Hot',cloudy:'Cloudy',rain:'Rainy',cold:'Cold',walk:'On foot',transit:'Bus / metro',m30:'30 min',h1:'1 hour',h2:'2 hours',h4:'Half day',
+name:'Name',age:'Age',napAt:'Nap at',napLen:'Nap (min)',napIn:'Naps in',bed:'Bed',remove:'Remove',
+rightNow:'Right now',hSleepCar:'Shh — they’re asleep in the car',hSleepStroller:'Shh — they’re asleep in the stroller',hHungry:'Little tummies are rumbling',hEnergy:'Time to burn some energy',hTired:'Gentle mode on',hToilet:'First: a clean toilet',hAwake:'What shall we do?',
+nLunch:'Lunch in {m} min',nDinner:'Dinner in {m} min',nNap:'{n}’s nap in {m} min',nNapNow:'It’s nap time for {n}',nNapSwitch:'Switch to asleep',
+open:'Open in Maps',top:'Best fit',
+fNap:'Nap — {how}',fNapCar:'keep driving, scenic route',fNapStroller:'stroller walk somewhere quiet',fNapBed:'back to base, lights low',fNapCont:'Nap continues — {how}',fLunch:'Lunch — family-friendly table',fDinner:'Dinner — early & easy',fSnack:'Snack & water break',fEnd:'Wrap up & head back',
+whyAsleep:'They’re sleeping, so this is the grown-ups’ quiet time.',whyMeal:'A meal is close — eat before hunger turns into tears.',whyEnergy:'They need to run before they can rest.',whyRain:'Weather says indoors.',whyDefault:'Picked for their ages, the hour and the weather.',
+needLoc:'Type where you are first.',thinking:'Looking for places…',noClaude:'Smart suggestions are offline right now. The Maps links above still work.',useLoc:'Use my location',locating:'Finding where you are…',locFail:'Couldn’t get your location — type a town instead.',privacy:'Privacy',askFail:'Couldn’t get places right now. Try again in a moment.',rate:'Too many requests — wait a minute and try again.',copied:'Plan copied',mapTitle:'Live map',openLive:'Open live map (real streets + GPS) →',localTime:'{t} local time',yourTime:'your time {t}',finding:'Finding {q}…',asTyped:'Using it as typed — times follow your device clock.',grown:'For the grown-ups:',covered:'Covered',toGo:'to go',total:'Total',kidSteps:'≈ {n} little-leg steps',legKm:'{d} from previous',transport:'Transport near',seeMap:'see on map',mapSub:'Follows the clock once your plan starts, and pops up what you pass on the way.',replay:'Replay day',pause:'Pause',liveBtn:'Back to live',startPlan:'Start plan',restart:'Re-plan map',navigate:'Navigate in Google Maps →',here:'Start',mapLoading:'Finding the real places on your route…',mapSchem:'Places are positioned roughly from their coordinates; lines show the order, not the roads. Use Navigate for turn-by-turn.',mapNoClaude:'Without Claude the map shows your steps only. Open on claude.ai to see real places and sights on the way.',mapFail:'Couldn’t place the stops right now — showing your steps only.',noPlan:'Tap Start plan to put today on the map.',startsAt:'Starts at {t}',finished:'Day complete — well done!',onWay:'On the way to',atStop:'Now at',passingNow:'Passing',nextUp:'Next: {n} at {t}',accept:'Accept plan',calTitle:'Add the plan to your calendar',calSub:'Every step gets its time, place and a note. Pick your calendar.',done:'Done',gcal:'Google Calendar',ocal:'Outlook',acal:'Apple Calendar (iPhone / Mac)',addOne:'Add →',added:'Opened ✓',aHelp:'Adds every step at once, with a reminder 10 minutes before each.',aOk:'Calendar file opened — tap Add All to save the plan.',ical:'iPhone Calendar',nAdding:'Adding to your calendar…',nAdded:'Added {n} steps to your calendar, with reminders 10 minutes before ✓',nDenied:'Calendar access is off — turn it on in Settings › Little Routes.',nFail:'Couldn’t add to the calendar. Try again.',aNo:'Saving files isn’t available in this view. Use Google or Outlook, or open the page on claude.ai in a browser.',aDecl:'Download cancelled.',aBusy:'Another save is open — try again in a moment.',gHelp:'Tap each step to add it. Your calendar opens with everything filled in — just press Save.',acceptedAt:'Plan accepted at {t} · {n} steps',saved:'Family saved',kidDefault:'Kid',locPh:'Any city or town in the world'},
+el:{family:'Η οικογένειά μου',where:'Πού βρίσκεστε;',kidsAre:'Τα παιδιά…',sleepWhere:'Κοιμούνται στο…',mood:'Πώς είναι;',weather:'Καιρός',move:'Μετακίνηση',time:'Χρόνος που έχουμε',bestTitle:'Οι καλύτερες κινήσεις τώρα',flowTitle:'Οι επόμενες ώρες σας',flowSub:'Γύρω από ύπνους και γεύματα, για να μη γκρινιάξει κανείς.',copy:'Αντιγραφή πλάνου',askTitle:'Βρείτε πραγματικά μέρη κοντά σας',askSub:'Το Claude διαλέγει συγκεκριμένα σημεία για αυτή ακριβώς τη στιγμή — ήσυχους δρόμους για μωρό που κοιμάται, ταβέρνες με παιδική χαρά για μεσημεριανό.',askBtn:'Προτάσεις μερών',foot:'Οι προτάσεις είναι ιδέες, όχι εγγυήσεις — ελέγξτε ωράρια, όρια ηλικίας και πρόσβαση με καρότσι.',famTitle:'Ο ρυθμός της οικογένειας',famSub:'Με τις ώρες ύπνου και φαγητού, το Little Routes βλέπει τι έρχεται πριν συμβεί.',addKid:'+ Προσθήκη παιδιού',lunch:'Μεσημεριανό',dinner:'Βραδινό',dogs:'Σκύλοι μαζί',stroller:'Καρότσι μαζί',yes:'Ναι',no:'Όχι',cancel:'Ακύρωση',save:'Αποθήκευση',
+asleep:'Κοιμούνται',awake:'Ξύπνιοι',car:'Αυτοκίνητο',stroller2:'Καρότσι',hungry:'Πεινάνε',energetic:'Γεμάτοι ενέργεια',tired:'Κουρασμένοι',cranky:'Γκρινιάζουν',toilet:'Θέλουν τουαλέτα',sunny:'Ήλιος',hot:'Ζέστη',cloudy:'Συννεφιά',rain:'Βροχή',cold:'Κρύο',walk:'Με τα πόδια',transit:'Λεωφορείο / μετρό',m30:'30 λεπτά',h1:'1 ώρα',h2:'2 ώρες',h4:'Μισή μέρα',
+name:'Όνομα',age:'Ηλικία',napAt:'Ύπνος στις',napLen:'Ύπνος (λεπτά)',napIn:'Κοιμάται σε',bed:'Κρεβάτι',remove:'Αφαίρεση',
+rightNow:'Αυτή τη στιγμή',hSleepCar:'Σσς — κοιμούνται στο αυτοκίνητο',hSleepStroller:'Σσς — κοιμούνται στο καρότσι',hHungry:'Τα στομαχάκια γουργουρίζουν',hEnergy:'Ώρα να κάψουν ενέργεια',hTired:'Ήρεμη λειτουργία',hToilet:'Πρώτα: καθαρή τουαλέτα',hAwake:'Τι κάνουμε τώρα;',
+nLunch:'Μεσημεριανό σε {m}′',nDinner:'Βραδινό σε {m}′',nNap:'Ύπνος για {n} σε {m}′',nNapNow:'Ώρα για ύπνο για {n}',nNapSwitch:'Αλλαγή σε «κοιμούνται»',
+open:'Άνοιγμα στους Χάρτες',top:'Καλύτερη επιλογή',
+fNap:'Ύπνος — {how}',fNapCar:'συνεχίστε να οδηγείτε, γραφική διαδρομή',fNapStroller:'βόλτα με καρότσι σε ήσυχο μέρος',fNapBed:'επιστροφή στο κατάλυμα, χαμηλά φώτα',fNapCont:'Ο ύπνος συνεχίζεται — {how}',fLunch:'Μεσημεριανό — φιλικό για παιδιά',fDinner:'Βραδινό — νωρίς κι εύκολα',fSnack:'Διάλειμμα για σνακ και νερό',fEnd:'Κλείσιμο & επιστροφή',
+whyAsleep:'Κοιμούνται — είναι η ήσυχη ώρα των μεγάλων.',whyMeal:'Πλησιάζει φαγητό — φάτε πριν η πείνα γίνει κλάμα.',whyEnergy:'Πρέπει να τρέξουν πριν ηρεμήσουν.',whyRain:'Ο καιρός λέει μέσα.',whyDefault:'Επιλεγμένα για ηλικίες, ώρα και καιρό.',
+needLoc:'Γράψτε πρώτα πού βρίσκεστε.',thinking:'Ψάχνουμε μέρη…',noClaude:'Οι έξυπνες προτάσεις δεν είναι διαθέσιμες τώρα. Οι σύνδεσμοι Χαρτών λειτουργούν.',useLoc:'Η θέση μου',locating:'Εντοπισμός θέσης…',locFail:'Δεν βρέθηκε η θέση σας — γράψτε μια πόλη.',privacy:'Απόρρητο',askFail:'Δεν βρέθηκαν μέρη αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.',rate:'Πολλά αιτήματα — περιμένετε ένα λεπτό.',copied:'Το πλάνο αντιγράφηκε',mapTitle:'Ζωντανός χάρτης',openLive:'Άνοιγμα ζωντανού χάρτη (δρόμοι + GPS) →',localTime:'τοπική ώρα {t}',yourTime:'δική σας ώρα {t}',finding:'Αναζήτηση: {q}…',asTyped:'Χρησιμοποιείται όπως γράφτηκε — οι ώρες ακολουθούν τη συσκευή σας.',grown:'Για τους μεγάλους:',covered:'Διανύθηκαν',toGo:'απομένουν',total:'Σύνολο',kidSteps:'≈ {n} παιδικά βηματάκια',legKm:'{d} από το προηγούμενο',transport:'Συγκοινωνία κοντά',seeMap:'στον χάρτη',mapSub:'Ακολουθεί το ρολόι μόλις ξεκινήσει το πλάνο και σας δείχνει τι περνάτε στη διαδρομή.',replay:'Επανάληψη ημέρας',pause:'Παύση',liveBtn:'Πίσω στο τώρα',startPlan:'Έναρξη πλάνου',restart:'Νέος χάρτης',navigate:'Πλοήγηση στο Google Maps →',here:'Αφετηρία',mapLoading:'Βρίσκουμε τα πραγματικά μέρη της διαδρομής…',mapSchem:'Οι θέσεις είναι κατά προσέγγιση· οι γραμμές δείχνουν τη σειρά, όχι τους δρόμους. Για οδηγίες πατήστε Πλοήγηση.',mapNoClaude:'Χωρίς το Claude ο χάρτης δείχνει μόνο τα βήματα. Ανοίξτε στο claude.ai για πραγματικά μέρη και αξιοθέατα.',mapFail:'Δεν βρέθηκαν τα μέρη αυτή τη στιγμή — εμφανίζονται μόνο τα βήματα.',noPlan:'Πατήστε «Έναρξη πλάνου» για να μπει η μέρα στον χάρτη.',startsAt:'Ξεκινά στις {t}',finished:'Η μέρα ολοκληρώθηκε — μπράβο!',onWay:'Καθ’ οδόν προς',atStop:'Τώρα στο',passingNow:'Περνάτε από',nextUp:'Επόμενο: {n} στις {t}',accept:'Αποδοχή πλάνου',calTitle:'Προσθήκη πλάνου στο ημερολόγιο',calSub:'Κάθε βήμα με ώρα, τοποθεσία και σημείωση. Διαλέξτε ημερολόγιο.',done:'Τέλος',gcal:'Google Calendar',ocal:'Outlook',acal:'Ημερολόγιο Apple (iPhone / Mac)',addOne:'Προσθήκη →',added:'Άνοιξε ✓',aHelp:'Προσθέτει όλα τα βήματα μαζί, με υπενθύμιση 10 λεπτά πριν.',aOk:'Άνοιξε το αρχείο ημερολογίου — πατήστε «Προσθήκη όλων».',ical:'Ημερολόγιο iPhone',nAdding:'Προσθήκη στο ημερολόγιο…',nAdded:'Προστέθηκαν {n} βήματα στο ημερολόγιο, με υπενθύμιση 10 λεπτά πριν ✓',nDenied:'Η πρόσβαση στο ημερολόγιο είναι κλειστή — ενεργοποιήστε την στις Ρυθμίσεις › Little Routes.',nFail:'Δεν έγινε προσθήκη στο ημερολόγιο. Δοκιμάστε ξανά.',aNo:'Η αποθήκευση αρχείων δεν είναι διαθέσιμη εδώ. Χρησιμοποιήστε Google ή Outlook, ή ανοίξτε τη σελίδα στο claude.ai σε browser.',aDecl:'Η λήψη ακυρώθηκε.',aBusy:'Υπάρχει ήδη ανοιχτή αποθήκευση — δοκιμάστε σε λίγο.',gHelp:'Πατήστε κάθε βήμα για να το προσθέσετε. Το ημερολόγιο ανοίγει συμπληρωμένο — απλώς πατήστε Αποθήκευση.',acceptedAt:'Το πλάνο έγινε αποδεκτό στις {t} · {n} βήματα',saved:'Η οικογένεια αποθηκεύτηκε',kidDefault:'Παιδί',locPh:'Οποιαδήποτε πόλη στον κόσμο'}};
+
+// Missions: [id, en title, el title, en why, el why, en tip, el tip, maps query, minutes]
+const M=[
+['drive','Scenic slow drive','Αργή γραφική διαδρομή','Keep the wheels turning for the rest of the nap — a coastal or country road with a view at the end.','Κρατήστε το αυτοκίνητο σε κίνηση για τον υπόλοιπο ύπνο — παραλιακός ή επαρχιακός δρόμος με θέα στο τέλος.','Plan a loop that ends near your next stop. Smooth braking, A/C on.','Κάντε κύκλο που τελειώνει κοντά στην επόμενη στάση. Ομαλό φρενάρισμα, κλιματισμός.','scenic viewpoint',60],
+['carcafe','Coffee with a view, kids asleep','Καφές με θέα, τα παιδιά κοιμούνται','Grab a takeaway coffee and park somewhere calm while they sleep on.','Πάρτε καφέ σε πακέτο και σταθμεύστε κάπου ήσυχα όσο κοιμούνται.','Park in shade, windows cracked, engine off only if it’s cool.','Στάθμευση σε σκιά, παράθυρα ελαφρώς ανοιχτά.','takeaway coffee with parking',30],
+['quietpark','Shaded, quiet park loop','Ήσυχη, σκιερή βόλτα στο πάρκο','Smooth paths and no traffic noise keep a stroller nap going.','Ομαλά μονοπάτια χωρίς θόρυβο κρατούν τον ύπνο στο καρότσι.','Avoid cobbles and playgrounds — the shrieks wake sleepers.','Αποφύγετε καλντερίμια και παιδικές χαρές — οι φωνές ξυπνούν.','quiet park',45],
+['terrace','Café terrace for the grown-ups','Καφέ με αυλή για τους μεγάλους','Park the stroller in the shade and finally drink a hot coffee hot.','Το καρότσι στη σκιά, κι εσείς πίνετε επιτέλους ζεστό καφέ.','Pick a table at the edge, away from the music.','Διαλέξτε τραπέζι στην άκρη, μακριά από μουσική.','cafe terrace',40],
+['promenade','Waterfront or old-town stroll','Βόλτα στην παραλία ή στην παλιά πόλη','Gentle sights for you, steady rocking for them.','Όμορφη θέα για εσάς, σταθερό λίκνισμα για εκείνα.','Stick to the flat stretch; save the steps for later.','Μείνετε στο επίπεδο κομμάτι.','seafront promenade',45],
+['familyfood','Family-friendly restaurant','Εστιατόριο φιλικό για παιδιά','Fast service, high chairs and space to wiggle.','Γρήγορο σέρβις, παιδικά καρεκλάκια και χώρος να κουνηθούν.','Order the kids’ food first, with the drinks.','Παραγγείλετε πρώτα το φαγητό των παιδιών, μαζί με τα ποτά.','family friendly restaurant',60],
+['playfood','Taverna with a play area','Ταβέρνα με παιδική γωνιά','They play, you eat while it’s warm.','Εκείνα παίζουν, εσείς τρώτε ζεστό φαγητό.','Sit where you can see the play area.','Καθίστε με θέα στον χώρο παιχνιδιού.','restaurant with playground',75],
+['picnic','Bakery + picnic in the park','Φούρνος + πικνίκ στο πάρκο','Cheap, quick and nobody has to sit still.','Φθηνό, γρήγορο και δεν χρειάζεται να κάτσει κανείς ακίνητος.','Grab wipes and water at the bakery too.','Πάρτε και μαντηλάκια και νερό.','bakery',45],
+['playground','Playground run','Παιδική χαρά','Climbing, sliding, shouting — the full reset.','Σκαρφάλωμα, τσουλήθρα, φωνές — πλήρες «ξέσπασμα».','Look for shade and a fenced area for under-4s.','Ψάξτε σκιά και περίφραξη για κάτω των 4.','playground',45],
+['beach','Easy family beach','Εύκολη οικογενειακή παραλία','Shallow water and sand keep everyone busy for hours.','Ρηχά νερά και άμμος απασχολούν όλους για ώρες.','Shade, hats, and leave before the midday sun.','Σκιά, καπέλα, και φύγετε πριν τον μεσημεριανό ήλιο.','family beach shallow water',90],
+['water','Water play or shady garden','Παιχνίδι με νερό ή σκιερός κήπος','Too hot for asphalt — find water or deep shade.','Πολλή ζέστη για άσφαλτο — βρείτε νερό ή βαθιά σκιά.','Refill bottles every hour.','Ξαναγεμίστε μπουκάλια κάθε ώρα.','splash pad water park',60],
+['indoorplay','Indoor playground','Κλειστή παιδότοπος','Dry, safe, and they come out tired.','Στεγνά, ασφαλή, και βγαίνουν κουρασμένα.','Bring socks — most require them.','Φέρτε κάλτσες — συνήθως απαιτούνται.','indoor playground',75],
+['museum','Hands-on museum or aquarium','Διαδραστικό μουσείο ή ενυδρείο','Things to touch and fish to chase — learning that doesn’t feel like it.','Πράγματα να αγγίξουν και ψάρια να κυνηγήσουν.','Go straight to the kids’ section; skip the rest.','Πηγαίνετε κατευθείαν στο παιδικό τμήμα.','children museum aquarium',90],
+['icecream','Ice cream reset','Παγωτό για επανεκκίνηση','A small treat and a sit-down turns the mood around.','Μια μικρή λιχουδιά και λίγη ξεκούραση αλλάζουν τη διάθεση.','Cups, not cones, for under-5s.','Κυπελάκι αντί για χωνάκι για κάτω των 5.','ice cream',25],
+['calm','Calm spot, then back to base','Ήσυχο σημείο και επιστροφή','Tired kids need less, not more. Keep it short and soft.','Τα κουρασμένα παιδιά χρειάζονται λιγότερα, όχι περισσότερα.','Water, snack, quiet story, then head home.','Νερό, σνακ, ήσυχη ιστορία, και επιστροφή.','quiet garden',30],
+['toilet','Clean toilets & changing table','Καθαρή τουαλέτα & αλλαξιέρα','Malls, big cafés and fuel stations are the safest bets.','Εμπορικά, μεγάλα καφέ και βενζινάδικα είναι η πιο σίγουρη λύση.','Buy something small; then nobody minds.','Αγοράστε κάτι μικρό· κανείς δεν θα πει τίποτα.','public toilets baby changing',15],
+['farm','Farm, nature trail or petting zoo','Φάρμα, μονοπάτι ή ζωάκια','Animals and open space — the big outing of the day.','Ζώα και ανοιχτός χώρος — η μεγάλη έξοδος της μέρας.','Closed shoes, and check feeding times.','Κλειστά παπούτσια, ελέγξτε ώρες ταΐσματος.','petting zoo farm',120],
+['dogpark','Dog-friendly park','Πάρκο φιλικό για σκύλους','Space for the kids and the dog to run together.','Χώρος για παιδιά και σκύλο να τρέξουν μαζί.','Check leash rules at the gate.','Ελέγξτε τους κανόνες για λουρί.','dog friendly park',45]];
+
+const AD={drive:['A podcast you both like; stop for photos at the viewpoint.','Ένα podcast που σας αρέσει· στάση για φωτογραφίες στη θέα.'],
+carcafe:['A real coffee, quiet talk, a few pages of your book.','Κανονικός καφές, ήσυχη κουβέντα, λίγες σελίδες βιβλίο.'],
+quietpark:['Walk and talk — or one of you takes a 20-minute solo wander.','Βόλτα και κουβέντα — ή ο ένας κάνει 20 λεπτά μόνος του.'],
+terrace:['Local pastry with a proper espresso; plan tomorrow together.','Τοπικό γλυκό με σωστό espresso· σχεδιάστε μαζί το αύριο.'],
+promenade:['Browse the craft shops and catch golden-hour photos.','Χαζέψτε τα μαγαζάκια και βγάλτε φωτογραφίες στο χρυσό φως.'],
+familyfood:['Order the local speciality and a glass of house wine.','Παραγγείλετε το τοπικό πιάτο και ένα ποτήρι χύμα κρασί.'],
+playfood:['A slow meal and a cold drink while they play in sight.','Χαλαρό φαγητό και κρύο ποτό όσο παίζουν μπροστά σας.'],
+picnic:['Pick up local cheese, olives and fruit for a grown-up picnic.','Πάρτε τοπικό τυρί, ελιές και φρούτα για ένα «μεγάλο» πικνίκ.'],
+playground:['Bench and coffee — or join in and race them down the slide.','Παγκάκι και καφές — ή μπείτε στο παιχνίδι και κατεβείτε την τσουλήθρα.'],
+beach:['Take turns: one swims properly while the other is on kid duty.','Με βάρδιες: ο ένας κολυμπάει κανονικά, ο άλλος προσέχει.'],
+water:['Shade, a cold drink and your feet in the water.','Σκιά, κρύο ποτό και τα πόδια στο νερό.'],
+indoorplay:['Most have a café — recharge your phone and yourselves.','Συνήθως έχουν καφέ — φορτίστε κινητό και τον εαυτό σας.'],
+museum:['Read the panels they skip; each of you picks a postcard.','Διαβάστε όσα προσπερνούν· διαλέξτε από μια κάρτα.'],
+icecream:['Order an affogato or a freddo for yourselves.','Παραγγείλετε affogato ή freddo για εσάς.'],
+calm:['An early wind-down means a quiet evening for you two.','Νωρίς ηρεμία σημαίνει ήσυχο βράδυ για εσάς.'],
+toilet:['Grab a coffee to go while you’re there.','Πάρτε έναν καφέ σε πακέτο αφού είστε εκεί.'],
+farm:['Farm shop: local honey, oil or wine to take home.','Από το αγρόκτημα: τοπικό μέλι, λάδι ή κρασί για το σπίτι.'],
+dogpark:['Chat with locals — dog owners give the best tips.','Πιάστε κουβέντα με ντόπιους — οι ιδιοκτήτες σκύλων ξέρουν τα καλύτερα.'],
+napcar:['Your own playlist or podcast; coffee at the viewpoint.','Η δική σας playlist ή podcast· καφές στη θέα.'],
+napstroller:['Coffee to go and a slow walk-and-talk.','Καφές σε πακέτο και χαλαρή βόλτα με κουβέντα.'],
+napbed:['Rest, read, or a quiet drink on the balcony.','Ξεκούραση, διάβασμα ή ένα ήσυχο ποτό στο μπαλκόνι.'],
+meal:['Try the local dish of the day and a local drink.','Δοκιμάστε το πιάτο ημέρας και ένα τοπικό ποτό.'],
+snack:['Two minutes to check tickets, weather and the next stop.','Δύο λεπτά για εισιτήρια, καιρό και επόμενη στάση.'],
+end:['Pick one highlight each — and plan tomorrow.','Ο καθένας λέει την καλύτερη στιγμή — και σχεδιάζετε το αύριο.']};
+const ad=k=>(AD[k]||['',''])[lang==='el'?1:0];
+const OPT={sleep:[['awake','awake'],['asleep','asleep']],where:[['car','car'],['stroller','stroller2']],mood:[['hungry','hungry'],['energetic','energetic'],['tired','tired'],['cranky','cranky'],['toilet','toilet']],weather:[['sunny','sunny'],['hot','hot'],['cloudy','cloudy'],['rain','rain'],['cold','cold']],move:[['car','car'],['walk','walk'],['transit','transit']],time:[[30,'m30'],[60,'h1'],[120,'h2'],[240,'h4']]};
+
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const defFam=()=>({kids:[{name:'',age:3,nap:'13:30',napLen:90,napIn:'stroller'}],lunch:'13:00',dinner:'19:30',dogs:0,stroller:1});
+let fam=store.get('lr2fam',defFam());
+let st=Object.assign({sleep:'awake',where:'stroller',mood:[],weather:'sunny',move:'car',time:120,loc:''},store.get('lr2state',{}));
+let lang=store.get('lr2lang',(navigator.language||'').startsWith('el')?'el':'en');
+let recents=store.get('lr2recent',[]);
+let sample=null;
+
+const CITIES=`Athens|Greece|Αθήνα|37.98|23.73|Europe/Athens
+Thessaloniki|Greece|Θεσσαλονίκη|40.64|22.94|Europe/Athens
+Nafplio|Greece|Ναύπλιο|37.57|22.80|Europe/Athens
+Patras|Greece|Πάτρα|38.25|21.73|Europe/Athens
+Heraklion|Greece|Ηράκλειο|35.34|25.13|Europe/Athens
+Chania|Greece|Χανιά|35.51|24.02|Europe/Athens
+Rhodes|Greece|Ρόδος|36.43|28.22|Europe/Athens
+Corfu|Greece|Κέρκυρα|39.62|19.92|Europe/Athens
+Ioannina|Greece|Ιωάννινα|39.66|20.85|Europe/Athens
+Kalamata|Greece|Καλαμάτα|37.04|22.11|Europe/Athens
+Volos|Greece|Βόλος|39.36|22.94|Europe/Athens
+Larissa|Greece|Λάρισα|39.64|22.42|Europe/Athens
+Kavala|Greece|Καβάλα|40.94|24.41|Europe/Athens
+Naxos|Greece|Νάξος|37.10|25.38|Europe/Athens
+Santorini|Greece|Σαντορίνη|36.42|25.43|Europe/Athens
+Mykonos|Greece|Μύκονος|37.45|25.33|Europe/Athens
+Paros|Greece|Πάρος|37.08|25.15|Europe/Athens
+Zakynthos|Greece|Ζάκυνθος|37.79|20.90|Europe/Athens
+Kefalonia|Greece|Κεφαλονιά|38.18|20.49|Europe/Athens
+Lefkada|Greece|Λευκάδα|38.83|20.71|Europe/Athens
+Halkidiki|Greece|Χαλκιδική|40.30|23.40|Europe/Athens
+Nicosia|Cyprus|Λευκωσία|35.17|33.36|Asia/Nicosia
+Limassol|Cyprus|Λεμεσός|34.68|33.04|Asia/Nicosia
+Paphos|Cyprus|Πάφος|34.77|32.42|Asia/Nicosia
+Larnaca|Cyprus|Λάρνακα|34.92|33.63|Asia/Nicosia
+Istanbul|Türkiye|Κωνσταντινούπολη|41.01|28.98|Europe/Istanbul
+Antalya|Türkiye|Αττάλεια|36.90|30.70|Europe/Istanbul
+London|United Kingdom|Λονδίνο|51.51|-0.13|Europe/London
+Edinburgh|United Kingdom|Εδιμβούργο|55.95|-3.19|Europe/London
+Manchester|United Kingdom|Μάντσεστερ|53.48|-2.24|Europe/London
+Dublin|Ireland|Δουβλίνο|53.35|-6.26|Europe/Dublin
+Paris|France|Παρίσι|48.86|2.35|Europe/Paris
+Nice|France|Νίκαια|43.70|7.27|Europe/Paris
+Lyon|France|Λυών|45.76|4.84|Europe/Paris
+Marseille|France|Μασσαλία|43.30|5.37|Europe/Paris
+Bordeaux|France|Μπορντό|44.84|-0.58|Europe/Paris
+Madrid|Spain|Μαδρίτη|40.42|-3.70|Europe/Madrid
+Barcelona|Spain|Βαρκελώνη|41.39|2.17|Europe/Madrid
+Seville|Spain|Σεβίλλη|37.39|-5.98|Europe/Madrid
+Valencia|Spain|Βαλένθια|39.47|-0.38|Europe/Madrid
+Málaga|Spain|Μάλαγα|36.72|-4.42|Europe/Madrid
+Palma de Mallorca|Spain|Πάλμα|39.57|2.65|Europe/Madrid
+Tenerife|Spain|Τενερίφη|28.29|-16.63|Atlantic/Canary
+Lisbon|Portugal|Λισαβόνα|38.72|-9.14|Europe/Lisbon
+Porto|Portugal|Πόρτο|41.15|-8.61|Europe/Lisbon
+Funchal|Portugal|Φουντσάλ|32.65|-16.91|Atlantic/Madeira
+Rome|Italy|Ρώμη|41.90|12.50|Europe/Rome
+Milan|Italy|Μιλάνο|45.46|9.19|Europe/Rome
+Venice|Italy|Βενετία|45.44|12.32|Europe/Rome
+Florence|Italy|Φλωρεντία|43.77|11.26|Europe/Rome
+Naples|Italy|Νάπολη|40.85|14.27|Europe/Rome
+Bologna|Italy|Μπολόνια|44.49|11.34|Europe/Rome
+Turin|Italy|Τορίνο|45.07|7.69|Europe/Rome
+Palermo|Italy|Παλέρμο|38.12|13.36|Europe/Rome
+Catania|Italy|Κατάνια|37.50|15.09|Europe/Rome
+Berlin|Germany|Βερολίνο|52.52|13.40|Europe/Berlin
+Munich|Germany|Μόναχο|48.14|11.58|Europe/Berlin
+Hamburg|Germany|Αμβούργο|53.55|9.99|Europe/Berlin
+Frankfurt|Germany|Φρανκφούρτη|50.11|8.68|Europe/Berlin
+Cologne|Germany|Κολωνία|50.94|6.96|Europe/Berlin
+Stuttgart|Germany|Στουτγάρδη|48.78|9.18|Europe/Berlin
+Dresden|Germany|Δρέσδη|51.05|13.74|Europe/Berlin
+Vienna|Austria|Βιέννη|48.21|16.37|Europe/Vienna
+Salzburg|Austria|Σάλτσμπουργκ|47.81|13.06|Europe/Vienna
+Innsbruck|Austria|Ίνσμπρουκ|47.27|11.40|Europe/Vienna
+Zurich|Switzerland|Ζυρίχη|47.38|8.54|Europe/Zurich
+Geneva|Switzerland|Γενεύη|46.20|6.14|Europe/Zurich
+Lucerne|Switzerland|Λουκέρνη|47.05|8.31|Europe/Zurich
+Amsterdam|Netherlands|Άμστερνταμ|52.37|4.90|Europe/Amsterdam
+Rotterdam|Netherlands|Ρότερνταμ|51.92|4.48|Europe/Amsterdam
+Brussels|Belgium|Βρυξέλλες|50.85|4.35|Europe/Brussels
+Bruges|Belgium|Μπρυζ|51.21|3.22|Europe/Brussels
+Luxembourg|Luxembourg|Λουξεμβούργο|49.61|6.13|Europe/Luxembourg
+Copenhagen|Denmark|Κοπεγχάγη|55.68|12.57|Europe/Copenhagen
+Billund|Denmark|Μπίλουντ|55.73|9.11|Europe/Copenhagen
+Stockholm|Sweden|Στοκχόλμη|59.33|18.07|Europe/Stockholm
+Gothenburg|Sweden|Γκέτεμποργκ|57.71|11.97|Europe/Stockholm
+Oslo|Norway|Όσλο|59.91|10.75|Europe/Oslo
+Bergen|Norway|Μπέργκεν|60.39|5.32|Europe/Oslo
+Helsinki|Finland|Ελσίνκι|60.17|24.94|Europe/Helsinki
+Rovaniemi|Finland|Ροβανιέμι|66.50|25.73|Europe/Helsinki
+Reykjavik|Iceland|Ρέικιαβικ|64.15|-21.94|Atlantic/Reykjavik
+Prague|Czechia|Πράγα|50.08|14.44|Europe/Prague
+Budapest|Hungary|Βουδαπέστη|47.50|19.04|Europe/Budapest
+Warsaw|Poland|Βαρσοβία|52.23|21.01|Europe/Warsaw
+Kraków|Poland|Κρακοβία|50.06|19.94|Europe/Warsaw
+Bratislava|Slovakia|Μπρατισλάβα|48.15|17.11|Europe/Bratislava
+Ljubljana|Slovenia|Λιουμπλιάνα|46.06|14.51|Europe/Ljubljana
+Zagreb|Croatia|Ζάγκρεμπ|45.81|15.98|Europe/Zagreb
+Split|Croatia|Σπλιτ|43.51|16.44|Europe/Zagreb
+Dubrovnik|Croatia|Ντουμπρόβνικ|42.65|18.09|Europe/Zagreb
+Belgrade|Serbia|Βελιγράδι|44.79|20.45|Europe/Belgrade
+Sofia|Bulgaria|Σόφια|42.70|23.32|Europe/Sofia
+Bucharest|Romania|Βουκουρέστι|44.43|26.10|Europe/Bucharest
+Tirana|Albania|Τίρανα|41.33|19.82|Europe/Tirane
+Skopje|North Macedonia|Σκόπια|42.00|21.43|Europe/Skopje
+Kotor|Montenegro|Κότορ|42.42|18.77|Europe/Podgorica
+Valletta|Malta|Βαλέτα|35.90|14.51|Europe/Malta
+Tallinn|Estonia|Ταλίν|59.44|24.75|Europe/Tallinn
+Riga|Latvia|Ρίγα|56.95|24.11|Europe/Riga
+Vilnius|Lithuania|Βίλνιους|54.69|25.28|Europe/Vilnius
+Kyiv|Ukraine|Κίεβο|50.45|30.52|Europe/Kyiv
+Dubai|United Arab Emirates|Ντουμπάι|25.20|55.27|Asia/Dubai
+Abu Dhabi|United Arab Emirates|Άμπου Ντάμπι|24.45|54.38|Asia/Dubai
+Doha|Qatar|Ντόχα|25.29|51.53|Asia/Qatar
+Tel Aviv|Israel|Τελ Αβίβ|32.09|34.78|Asia/Jerusalem
+Amman|Jordan|Αμμάν|31.95|35.93|Asia/Amman
+Cairo|Egypt|Κάιρο|30.04|31.24|Africa/Cairo
+Hurghada|Egypt|Χουργκάντα|27.26|33.81|Africa/Cairo
+Marrakesh|Morocco|Μαρακές|31.63|-7.99|Africa/Casablanca
+Tunis|Tunisia|Τύνιδα|36.81|10.18|Africa/Tunis
+Cape Town|South Africa|Κέιπ Τάουν|-33.92|18.42|Africa/Johannesburg
+Johannesburg|South Africa|Γιοχάνεσμπουργκ|-26.20|28.05|Africa/Johannesburg
+Nairobi|Kenya|Ναϊρόμπι|-1.29|36.82|Africa/Nairobi
+Zanzibar|Tanzania|Ζανζιβάρη|-6.16|39.19|Africa/Dar_es_Salaam
+Mauritius|Mauritius|Μαυρίκιος|-20.16|57.50|Indian/Mauritius
+New York|United States|Νέα Υόρκη|40.71|-74.01|America/New_York
+Boston|United States|Βοστώνη|42.36|-71.06|America/New_York
+Washington|United States|Ουάσινγκτον|38.91|-77.04|America/New_York
+Orlando|United States|Ορλάντο|28.54|-81.38|America/New_York
+Miami|United States|Μαϊάμι|25.76|-80.19|America/New_York
+Chicago|United States|Σικάγο|41.88|-87.63|America/Chicago
+Austin|United States|Ώστιν|30.27|-97.74|America/Chicago
+Denver|United States|Ντένβερ|39.74|-104.99|America/Denver
+Las Vegas|United States|Λας Βέγκας|36.17|-115.14|America/Los_Angeles
+Los Angeles|United States|Λος Άντζελες|34.05|-118.24|America/Los_Angeles
+San Diego|United States|Σαν Ντιέγκο|32.72|-117.16|America/Los_Angeles
+San Francisco|United States|Σαν Φρανσίσκο|37.77|-122.42|America/Los_Angeles
+Seattle|United States|Σιάτλ|47.61|-122.33|America/Los_Angeles
+Honolulu|United States|Χονολουλού|21.31|-157.86|Pacific/Honolulu
+Toronto|Canada|Τορόντο|43.65|-79.38|America/Toronto
+Montreal|Canada|Μόντρεαλ|45.50|-73.57|America/Toronto
+Vancouver|Canada|Βανκούβερ|49.28|-123.12|America/Vancouver
+Mexico City|Mexico|Πόλη του Μεξικού|19.43|-99.13|America/Mexico_City
+Cancún|Mexico|Κανκούν|21.16|-86.85|America/Cancun
+Havana|Cuba|Αβάνα|23.11|-82.37|America/Havana
+Punta Cana|Dominican Republic|Πούντα Κάνα|18.58|-68.40|America/Santo_Domingo
+San José|Costa Rica|Σαν Χοσέ|9.93|-84.08|America/Costa_Rica
+Bogotá|Colombia|Μπογκοτά|4.71|-74.07|America/Bogota
+Lima|Peru|Λίμα|-12.05|-77.04|America/Lima
+Cusco|Peru|Κούσκο|-13.53|-71.97|America/Lima
+Santiago|Chile|Σαντιάγο|-33.45|-70.67|America/Santiago
+Buenos Aires|Argentina|Μπουένος Άιρες|-34.60|-58.38|America/Argentina/Buenos_Aires
+Rio de Janeiro|Brazil|Ρίο ντε Τζανέιρο|-22.91|-43.17|America/Sao_Paulo
+São Paulo|Brazil|Σάο Πάολο|-23.55|-46.63|America/Sao_Paulo
+Tokyo|Japan|Τόκιο|35.68|139.69|Asia/Tokyo
+Kyoto|Japan|Κιότο|35.01|135.77|Asia/Tokyo
+Osaka|Japan|Οσάκα|34.69|135.50|Asia/Tokyo
+Seoul|South Korea|Σεούλ|37.57|126.98|Asia/Seoul
+Beijing|China|Πεκίνο|39.90|116.41|Asia/Shanghai
+Shanghai|China|Σαγκάη|31.23|121.47|Asia/Shanghai
+Hong Kong|Hong Kong|Χονγκ Κονγκ|22.32|114.17|Asia/Hong_Kong
+Taipei|Taiwan|Ταϊπέι|25.03|121.57|Asia/Taipei
+Singapore|Singapore|Σιγκαπούρη|1.35|103.82|Asia/Singapore
+Kuala Lumpur|Malaysia|Κουάλα Λουμπούρ|3.14|101.69|Asia/Kuala_Lumpur
+Bangkok|Thailand|Μπανγκόκ|13.76|100.50|Asia/Bangkok
+Phuket|Thailand|Πουκέτ|7.88|98.39|Asia/Bangkok
+Chiang Mai|Thailand|Τσιάνγκ Μάι|18.79|98.98|Asia/Bangkok
+Bali|Indonesia|Μπαλί|-8.41|115.19|Asia/Makassar
+Hanoi|Vietnam|Ανόι|21.03|105.85|Asia/Bangkok
+Ho Chi Minh City|Vietnam|Πόλη Χο Τσι Μινχ|10.82|106.63|Asia/Ho_Chi_Minh
+Manila|Philippines|Μανίλα|14.60|120.98|Asia/Manila
+Delhi|India|Δελχί|28.61|77.21|Asia/Kolkata
+Mumbai|India|Μουμπάι|19.08|72.88|Asia/Kolkata
+Goa|India|Γκόα|15.50|73.83|Asia/Kolkata
+Colombo|Sri Lanka|Κολόμπο|6.93|79.86|Asia/Colombo
+Malé|Maldives|Μαλέ|4.18|73.51|Indian/Maldives
+Kathmandu|Nepal|Κατμαντού|27.72|85.32|Asia/Kathmandu
+Sydney|Australia|Σίδνεϊ|-33.87|151.21|Australia/Sydney
+Melbourne|Australia|Μελβούρνη|-37.81|144.96|Australia/Melbourne
+Brisbane|Australia|Μπρίσμπεϊν|-27.47|153.03|Australia/Brisbane
+Perth|Australia|Περθ|-31.95|115.86|Australia/Perth
+Cairns|Australia|Κερνς|-16.92|145.77|Australia/Brisbane
+Auckland|New Zealand|Ώκλαντ|-36.85|174.76|Pacific/Auckland
+Queenstown|New Zealand|Κουίνσταουν|-45.03|168.66|Pacific/Auckland`.split('\n').map(l=>{const[n,c,el,lat,lon,tz]=l.split('|');return{n,c,el,lat:+lat,lon:+lon,tz}});
+const devTZ=(()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}catch{return 'UTC'}})();
+const p2=n=>String(n).padStart(2,'0');
+const okTZ=z=>{try{new Intl.DateTimeFormat('en',{timeZone:z});return true}catch{return false}};
+const fmts={};
+function parts(ms,z){z=z||(st.place&&st.place.tz)||devTZ;if(!okTZ(z))z=devTZ;const f=fmts[z]||(fmts[z]=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}));const o={};for(const q of f.formatToParts(ms))o[q.type]=q.value;return{y:+o.year,m:+o.month,d:+o.day,h:(+o.hour)%24,mi:+o.minute}}
+const wall=ms=>{const q=parts(ms);return q.h*60+q.mi};
+const dayKey=ms=>{const q=parts(ms);return q.y+'-'+p2(q.m)+'-'+p2(q.d)};
+function instant(min){const q=parts(Date.now()),g=Date.UTC(q.y,q.m-1,q.d,0,0)+min*60000,off=ms=>{const r=parts(ms);return Date.UTC(r.y,r.m-1,r.d,r.h,r.mi)-Math.floor(ms/60000)*60000};let r=g-off(g);r=g-off(r);return r}
+const norm=x=>String(x||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function findCity(q){const k=norm(q);if(!k)return null;return CITIES.find(c=>[c.n,c.el,c.n+', '+c.c,c.el+', '+c.c].some(x=>norm(x)===k))||CITIES.find(c=>k.startsWith(norm(c.n)+',')||k.startsWith(norm(c.el)+','))||null}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const t=(k,v)=>{let s=(T[lang][k]??T.en[k]??k);if(v)for(const x in v)s=s.replace('{'+x+'}',v[x]);return s};
+const toMin=s=>{if(!s)return null;const[h,m]=s.split(':').map(Number);return h*60+m};
+const clock=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+const nowMin=()=>wall(Date.now());
+const until=(target,now)=>{if(target==null)return null;let d=target-now;if(d<-30)d+=1440;return d};
+const kidName=k=>k.name||t('kidDefault');
+const mapsUrl=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q+(st.loc?' near '+st.loc:' near me'));
+function toast(msg){const e=$('toast');e.textContent=msg;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,2200)}
+function save(){store.set('lr2state',st)}
+
+function chips(id,list,key,multi){const el=$(id);el.innerHTML=list.map(([v,k])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${multi?st[key].includes(v):String(st[key])===String(v)}">${esc(t(k))}</button>`).join('');
+  el.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;let v=b.dataset.v;if(key==='time')v=Number(v);
+    if(multi){st[key]=st[key].includes(v)?st[key].filter(x=>x!==v):[...st[key],v]}else st[key]=v;
+    if(key==='sleep'&&v==='asleep')st.mood=st.mood.filter(x=>x==='toilet');save();render()}}
+
+function ctx(){const n=nowMin(),youngest=fam.kids.reduce((a,k)=>!a||k.age<a.age?k:a,null);
+  const napKids=fam.kids.filter(k=>k.nap).map(k=>({k,start:toMin(k.nap),len:Number(k.napLen)||60})).map(o=>({...o,inMin:until(o.start,n)}));
+  const nextNap=napKids.filter(o=>o.inMin>=-o.len&&o.inMin<=240).sort((a,b)=>a.inMin-b.inMin)[0];
+  return{n,youngest,toLunch:until(toMin(fam.lunch),n),toDinner:until(toMin(fam.dinner),n),nextNap,asleep:st.sleep==='asleep',mood:new Set(st.mood)}}
+
+function score(c){const s=[],a=c.asleep,m=c.mood,w=st.weather,wet=w==='rain',out=!wet&&w!=='cold',night=c.n>=20*60||c.n<7*60,mid=c.n>=12*60+30&&c.n<=16*60+30;
+  const mealSoon=(c.toLunch!=null&&c.toLunch>=-30&&c.toLunch<=60)||(c.toDinner!=null&&c.toDinner>=-30&&c.toDinner<=60);
+  const hungry=m.has('hungry')||mealSoon,energy=m.has('energetic'),low=m.has('tired')||m.has('cranky');
+  const napSoon=c.nextNap&&c.nextNap.inMin>=0&&c.nextNap.inMin<=45;
+  const add=(id,v)=>s.push([id,v]);
+  if(m.has('toilet'))add('toilet',200);
+  if(a){if(st.where==='car'){add('drive',100);add('carcafe',st.time<=60?95:80);if(out)add('promenade',30)}
+        else{add('quietpark',wet?20:100);add('terrace',wet?90:85);add('promenade',out?75:10);add('museum',wet?60:25)}
+        if(hungry)add('picnic',40)}
+  else{if(hungry){add('familyfood',95+(m.has('hungry')?10:0));add('playfood',energy?100:85);add('picnic',out&&!night?70:15)}
+    if(energy){add('playground',out&&!night?95:15);add('indoorplay',wet||w==='cold'?100:45);if(w==='sunny'||w==='hot')add('beach',w==='hot'&&mid?70:85)}
+    if(w==='hot'){add('water',85);add('icecream',70)}
+    if(wet){add('indoorplay',90);add('museum',85)}
+    if(low){add('calm',90);add('icecream',w==='cold'?55:80)}
+    if(napSoon){add('calm',88)}
+    if(!energy&&!low&&!hungry){add('playground',out&&!night?75:10);add('museum',wet?85:60);add('promenade',out?65:20);add(night?'icecream':'farm',night?50:(st.time>=120&&st.move==='car'?75:35))}
+    if(fam.dogs>0&&out)add('dogpark',energy?80:55)}
+  const best={};for(const[id,v]of s)best[id]=Math.max(best[id]||0,v);
+  let why=a?'whyAsleep':m.has('toilet')?'whyDefault':hungry?'whyMeal':energy?'whyEnergy':wet?'whyRain':'whyDefault';
+  return{list:Object.entries(best).sort((x,y)=>y[1]-x[1]).map(([id])=>M.find(r=>r[0]===id)),why,hungry,napSoon}}
+
+function napHow(k){const w=k?.napIn||'stroller';return t(w==='car'?'fNapCar':w==='bed'?'fNapBed':'fNapStroller')}
+function buildFlow(c,best,hungry){const end=c.n+st.time,ev=[];let cur=c.n;
+  const L=lang==='el'?1:0,title=r=>r[1+L];
+  const push=(at,kind,txt,note,adult)=>ev.push({at,kind,txt,note,adult:adult||''});
+  if(c.asleep){const nap=c.nextNap&&c.nextNap.inMin<=0?c.nextNap:null;const left=nap?Math.max(20,nap.len+nap.inMin):45;
+    const how=st.where==='car'?t('fNapCar'):t('fNapStroller');push(cur,'nap',t('fNapCont',{how}),(best[0]?title(best[0]):''),ad(st.where==='car'?'napcar':'napstroller'));cur+=left}
+  const fixed=[];
+  const lunch=toMin(fam.lunch),dinner=toMin(fam.dinner);
+  for(const[tm,k]of[[lunch,'fLunch'],[dinner,'fDinner']])if(tm!=null){let x=tm;if(x<c.n-30)x+=1440;if(x>=c.n-30&&x<end)fixed.push({at:Math.max(x,cur),kind:'meal',txt:t(k),dur:60,adult:ad('meal')})}
+  for(const k of fam.kids)if(k.nap){let x=toMin(k.nap);if(x<c.n-30)x+=1440;if(x>cur&&x<end&&!c.asleep)fixed.push({at:x,kind:'nap',txt:t('fNap',{how:napHow(k)})+' · '+kidName(k),dur:Number(k.napLen)||60,adult:ad(k.napIn==='car'?'napcar':k.napIn==='bed'?'napbed':'napstroller')})}
+  if(hungry&&!c.asleep){const m=fixed.filter(f=>f.kind==='meal').sort((a,b)=>a.at-b.at)[0];if(m&&m.at-cur<=75)m.at=cur+(c.mood.has('toilet')?15:0)}
+  fixed.sort((a,b)=>a.at-b.at);
+  const acts=best.filter(r=>!['familyfood','playfood','picnic','toilet','drive','carcafe'].includes(r[0])||!fixed.some(f=>f.kind==='meal'));let ai=0;
+  if(c.mood.has('toilet')&&!c.asleep){push(cur,'act',title(M.find(r=>r[0]==='toilet')),'',ad('toilet'));cur+=15}
+  for(const f of fixed){if(f.at<cur)f.at=cur;
+    if(f.at-cur>=25){const r=acts[ai++]||best[0];if(r){push(cur,'act',title(r),r[5+L],ad(r[0]));cur=f.at}}
+    if(f.at-cur>=20&&f.kind!=='meal')push(cur,'snack',t('fSnack'),'',ad('snack'));
+    push(f.at,f.kind,f.txt,'',f.adult);cur=f.at+f.dur}
+  while(end-cur>=25){const r=acts[ai++];if(!r)break;push(cur,'act',title(r),r[5+L],ad(r[0]));cur+=Math.min(r[8],end-cur)}
+  push(Math.min(cur,end),'end',t('fEnd'),'',ad('end'));
+  return ev}
+
+function scene(c,sc){const a=c.asleep,w=st.weather,night=c.n>=19*60+30||c.n<6*60+30,hungry=sc.hungry&&!a;
+  const sky=a||night?['#3b2f6b','#8b6cc8']:w==='rain'?['#6f7c99','#b9c1d3']:w==='cold'?['#8fb8e8','#e6f0ff']:w==='hot'?['#ff8a4a','#ffd27a']:['#ff9a6e','#ffe3b8'];
+  const h1=a||night?'#4c3f86':'#ff7a5c',h2=a||night?'#2e2558':'#e9553e',h3=a||night?'#1f1a3d':'#2a2540';
+  const veh=(a?st.where:(st.move==='car'?'car':'stroller'))==='car'
+   ?`<g class="car" transform="translate(372 214)"><ellipse cx="34" cy="38" rx="40" ry="6" fill="#000" opacity=".2"/><path d="M0 26 q2-14 18-16 l10-12 h26 l12 12 q14 2 14 16 v8 h-80z" fill="#ffc23d"/><path d="M30 2 h22 l10 10 h-38z" fill="#bfe3ff"/><circle cx="16" cy="34" r="8" fill="#2a2540"/><circle cx="62" cy="34" r="8" fill="#2a2540"/><circle cx="16" cy="34" r="3" fill="#fff"/><circle cx="62" cy="34" r="3" fill="#fff"/></g>`
+   :`<g class="car" transform="translate(386 206)"><ellipse cx="26" cy="46" rx="30" ry="5" fill="#000" opacity=".2"/><path d="M4 6 a26 26 0 0 1 44 18 h-44z" fill="#ffc23d"/><rect x="4" y="22" width="46" height="10" rx="5" fill="#fff6e0"/><path d="M50 22 l12 -14" stroke="#2a2540" stroke-width="4" stroke-linecap="round"/><circle cx="12" cy="40" r="6" fill="#2a2540"/><circle cx="44" cy="40" r="6" fill="#2a2540"/></g>`;
+  const orb=a||night?`<circle cx="520" cy="80" r="30" fill="#fff4cf"/><circle cx="534" cy="72" r="28" fill="${sky[0]}"/>`+[[90,50],[200,-30],[300,80],[540,140],[150,110],[420,-120],[80,-160],[260,-200],[500,-60],[340,-20]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2" fill="#fff"/>`).join(''):`<circle cx="510" cy="86" r="${w==='hot'?44:34}" fill="#fff1b8"/><circle cx="510" cy="86" r="${w==='hot'?34:26}" fill="#ffd24d"/>`;
+  const rain=w==='rain'?Array.from({length:26},(_,i)=>`<line x1="${(i*47)%600}" y1="${(i*31)%160}" x2="${(i*47)%600-8}" y2="${(i*31)%160+18}" stroke="#fff" stroke-width="2" opacity=".6"/>`).join(''):'';
+  const cloud=(w==='cloudy'||w==='rain'||w==='cold')?`<g fill="#fff" opacity=".85"><ellipse cx="160" cy="70" rx="60" ry="20"/><ellipse cx="190" cy="56" rx="36" ry="22"/><ellipse cx="380" cy="110" rx="50" ry="16"/></g>`:'';
+  const zzz=a?`<g fill="#fff" font-family="Comfortaa" font-weight="700"><text x="440" y="190" font-size="22">z</text><text x="458" y="170" font-size="28">z</text><text x="480" y="146" font-size="34">Z</text></g>`:'';
+  const food=hungry?`<g transform="translate(470 150)"><circle r="26" fill="#fff"/><circle r="17" fill="#ffd9c2"/><path d="M-40 -18 v36 M-46 -18 v12 q6 6 12 0 v-12" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></g>`:'';
+  $('sceneSvg').innerHTML=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs><rect width="600" height="600" fill="url(#sk)"/><g transform="translate(0 260)">${orb}${cloud}<path d="M0 200 Q120 120 250 180 T520 150 T600 160 V340 H0z" fill="${h1}"/><path d="M0 250 Q160 190 300 236 T600 214 V340 H0z" fill="${h2}"/><path d="M-20 340 C120 300 160 262 280 260 S470 262 640 250" stroke="#fff3e4" stroke-width="26" fill="none" opacity=".9"/><path d="M-20 340 C120 300 160 262 280 260 S470 262 640 250" stroke="${h2}" stroke-width="3" stroke-dasharray="14 14" fill="none"/><path d="M0 300 Q200 280 600 310 V340 H0z" fill="${h3}"/>${veh}${zzz}${food}${rain}</g>`}
+
+function render(){document.documentElement.lang=lang;$('langBtn').textContent=lang==='en'?'Ελληνικά':'English';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('loc').placeholder=t('locPh');
+  chips('cSleep',OPT.sleep,'sleep');chips('cSleepWhere',OPT.where,'where');chips('cMood',st.sleep==='asleep'?OPT.mood.filter(o=>o[0]==='toilet'):OPT.mood,'mood',true);
+  chips('cWeather',OPT.weather,'weather');chips('cMove',OPT.move,'move');chips('cTime',OPT.time,'time');
+  $('whereRow').hidden=st.sleep!=='asleep';
+  const c=ctx(),sc=score(c),L=lang==='el'?1:0;
+  $('headline').textContent=c.asleep?t(st.where==='car'?'hSleepCar':'hSleepStroller'):c.mood.has('toilet')?t('hToilet'):sc.hungry?t('hHungry'):c.mood.has('energetic')?t('hEnergy'):(c.mood.has('tired')||c.mood.has('cranky'))?t('hTired'):t('hAwake');
+  const bits=[clock(c.n)];if(st.loc)bits.push(st.loc);
+  if(c.toLunch!=null&&c.toLunch>0&&c.toLunch<=120)bits.push(t('nLunch',{m:c.toLunch}));else if(c.toDinner!=null&&c.toDinner>0&&c.toDinner<=120)bits.push(t('nDinner',{m:c.toDinner}));
+  if(c.nextNap&&c.nextNap.inMin>0&&c.nextNap.inMin<=120)bits.push(t('nNap',{n:kidName(c.nextNap.k),m:c.nextNap.inMin}));
+  $('subline').textContent=bits.join(' · ');
+  const nd=$('nudge');if(!c.asleep&&c.nextNap&&c.nextNap.inMin<=0&&c.nextNap.inMin>-c.nextNap.len){nd.hidden=false;nd.innerHTML=`<span>${esc(t('nNapNow',{n:kidName(c.nextNap.k)}))}</span><button class="btn" type="button" id="napSw">${esc(t('nNapSwitch'))}</button>`;$('napSw').onclick=()=>{st.sleep='asleep';st.where=c.nextNap.k.napIn==='car'?'car':'stroller';st.mood=[];save();render()}}else nd.hidden=true;
+  drawChip();
+  scene(c,sc);
+  $('bestWhy').textContent=t(sc.why);
+  $('moves').innerHTML=sc.list.slice(0,4).map((r,i)=>`<article class="move${i?'':' top'}"><span class="k">${i?'':esc(t('top'))+' · '}${r[8]}′</span><h3>${esc(r[1+L])}</h3><p>${esc(r[3+L])}</p><p class="tip">${esc(r[5+L])}</p><p class="adult"><b>${esc(t('grown'))}</b> ${esc(ad(r[0]))}</p><a href="${esc(mapsUrl(r[7]+(fam.dogs>0&&r[0]!=='toilet'?' dog friendly':'')))}" target="_blank" rel="noopener">${esc(t('open'))} →</a></article>`).join('');
+  const fl=buildFlow(c,sc.list,sc.hungry);
+  $('flow').innerHTML=fl.map(e=>`<li class="${e.kind}"><time>${clock(e.at)}</time><b>${esc(e.txt)}</b>${e.note?`<span>${esc(e.note)}</span>`:''}${e.adult?`<span class="fad">${esc(t('grown'))} ${esc(e.adult)}</span>`:''}</li>`).join('');
+  render.flow=fl;
+  $('askBtn').disabled=false}
+
+// Family dialog
+let draft=null;
+function kidRow(k,i){return `<div class="kid" data-i="${i}"><label>${esc(t('name'))}<input type="text" data-f="name" value="${esc(k.name)}" maxlength="30"></label><label>${esc(t('age'))}<input type="number" min="0" max="17" data-f="age" value="${esc(k.age)}"></label><label>${esc(t('napAt'))}<input type="time" data-f="nap" value="${esc(k.nap)}"></label><label>${esc(t('napLen'))}<input type="number" min="15" max="240" step="15" data-f="napLen" value="${esc(k.napLen)}"></label><label>${esc(t('napIn'))}<select data-f="napIn">${[['stroller','stroller2'],['car','car'],['bed','bed']].map(([v,l])=>`<option value="${v}"${k.napIn===v?' selected':''}>${esc(t(l))}</option>`).join('')}</select></label>${draft.kids.length>1?`<button class="btn" type="button" data-rm="${i}">${esc(t('remove'))}</button>`:''}</div>`}
+function drawKids(){$('kids').innerHTML=draft.kids.map(kidRow).join('')}
+function openFam(){draft=JSON.parse(JSON.stringify(fam));drawKids();$('fLunch').value=draft.lunch;$('fDinner').value=draft.dinner;$('fDogs').value=draft.dogs;$('fStroller').value=String(draft.stroller);$('shade').hidden=false;setTimeout(()=>$('kids').querySelector('input')?.focus(),30)}
+function closeFam(){$('shade').hidden=true;$('famBtn').focus()}
+$('kids').addEventListener('input',e=>{const r=e.target.closest('.kid');if(!r)return;const k=draft.kids[r.dataset.i],f=e.target.dataset.f;k[f]=(f==='age'||f==='napLen')?Number(e.target.value):e.target.value});
+$('kids').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){draft.kids.splice(Number(b.dataset.rm),1);drawKids()}});
+$('addKid').onclick=()=>{draft.kids.push({name:'',age:5,nap:'',napLen:60,napIn:'bed'});drawKids()};
+$('cancelFam').onclick=closeFam;
+$('saveFam').onclick=()=>{draft.lunch=$('fLunch').value;draft.dinner=$('fDinner').value;draft.dogs=Math.max(0,Number($('fDogs').value)||0);draft.stroller=Number($('fStroller').value);fam=draft;store.set('lr2fam',fam);closeFam();toast(t('saved'));render()};
+$('shade').addEventListener('click',e=>{if(e.target.id==='shade')closeFam()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('shade').hidden)closeFam()});
+$('famBtn').onclick=openFam;
+$('langBtn').onclick=()=>{lang=lang==='en'?'el':'en';store.set('lr2lang',lang);drawRecents();render();$('places').innerHTML='';$('askStatus').textContent=''};
+
+// Location
+function drawRecents(){const el=lang==='el';$('locList').innerHTML=[...recents,...CITIES.map(c=>(el?c.el:c.n)+', '+c.c)].filter((v,i,a)=>a.indexOf(v)===i).map(r=>`<option value="${esc(r)}"></option>`).join('')}
+let placeTok=0;
+function drawChip(){const ch=$('placeChip');ch.classList.remove('muted');if(st.place){const n=Date.now(),loc=wall(n);let txt=st.place.name+(st.place.country?', '+st.place.country:'')+' · '+t('localTime',{t:clock(loc)});if(st.place.tz!==devTZ&&parts(n,devTZ).h*60+parts(n,devTZ).mi!==loc)txt+=' ('+t('yourTime',{t:clock(parts(n,devTZ).h*60+parts(n,devTZ).mi)})+')';ch.textContent=txt}else if(st.loc){ch.classList.add('muted');ch.textContent=t('asTyped')}else ch.textContent=''}
+async function setPlace(q){q=q.trim().slice(0,80);const tok=++placeTok;st.loc=q;st.place=null;
+  const c=findCity(q);
+  if(c){st.place={name:lang==='el'?c.el:c.n,country:c.c,lat:c.lat,lon:c.lon,tz:c.tz};st.loc=c.n+', '+c.c}
+  else if(q&&sample){$('placeChip').classList.add('muted');$('placeChip').textContent=t('finding',{q});
+    try{const r=await sample(`Identify this place anywhere in the world: "${q.replace(/"/g,"'")}". Reply with ONLY JSON: {"name":"official name in ${lang==='el'?'Greek':'English'}","country":"","lat":0,"lon":0,"timezone":"IANA time zone, e.g. Europe/Athens"}. If it is not a real place, reply {"name":""}.`,{modelTier:'quick'});
+      const j=parseLoose(r.text||'');if(tok!==placeTok)return;
+      if(j&&j.name&&isFinite(+j.lat)&&isFinite(+j.lon)&&okTZ(j.timezone))st.place={name:String(j.name).slice(0,60),country:String(j.country||'').slice(0,60),lat:+j.lat,lon:+j.lon,tz:j.timezone}}catch{}
+    if(tok!==placeTok)return}
+  if(st.loc){recents=[st.loc,...recents.filter(r=>r!==st.loc)].slice(0,6);store.set('lr2recent',recents)}
+  $('loc').value=st.loc;drawRecents();save();render()}
+$('loc').value=st.loc;drawRecents();
+if(st.loc&&!st.place){const c=findCity(st.loc);if(c)st.place={name:lang==='el'?c.el:c.n,country:c.c,lat:c.lat,lon:c.lon,tz:c.tz}}
+$('loc').addEventListener('change',()=>setPlace($('loc').value));
+
+// Copy
+$('copyBtn').onclick=async()=>{const txt='Little Routes · '+(st.loc||'')+'\n'+(render.flow||[]).map(e=>clock(e.at)+'  '+e.txt+(e.note?' — '+e.note:'')+(e.adult?'\n        '+t('grown')+' '+e.adult:'')).join('\n');try{await navigator.clipboard.writeText(txt);toast(t('copied'))}catch{toast(txt.slice(0,120))}};
+
+// Claude
+async function ask(){const st2=$('askStatus');if($('loc').value.trim()!==st.loc)await setPlace($('loc').value);
+  if(!st.loc){st2.textContent=t('needLoc');$('loc').focus();return}
+  if(!sample){st2.textContent=t('noClaude');return}
+  const c=ctx(),sc=score(c);$('askBtn').disabled=true;st2.textContent=t('thinking');$('places').innerHTML='';
+  const kids=fam.kids.map((k,i)=>`Child ${i+1}, age ${k.age}${k.nap?`, naps ${k.nap} for ${k.napLen} min in ${k.napIn}`:', no nap'}`).join('; ');
+  const prompt=`You are Little Routes, a calm local guide for families with young children.
+Location: ${st.loc}${st.place?` (${st.place.lat}, ${st.place.lon})`:''}. Local time: ${clock(c.n)}. Weather: ${st.weather}. Getting around: ${st.move}. Time available: ${st.time} minutes.
+Kids right now: ${c.asleep?'ASLEEP in the '+st.where+' — suggest places that keep them asleep (quiet, smooth, no noise) and give the parents a break':'awake'+(st.mood.length?', '+st.mood.join(', '):'')}.
+Family: ${kids}. Lunch at ${fam.lunch||'?'}, dinner at ${fam.dinner||'?'}. Stroller: ${fam.stroller?'yes':'no'}. Dogs: ${fam.dogs}.
+Our best idea types: ${sc.list.slice(0,4).map(r=>r[1]).join(', ')}.
+Suggest 5 SPECIFIC real places you are confident exist in or very near ${st.loc} that fit this exact moment. Prefer well-known, long-standing places. Do not invent places; if unsure, give fewer.
+Answer in ${lang==='el'?'Greek':'English'}. Reply with ONLY JSON: {"places":[{"name":"","type":"","why":"one sentence on why it fits right now","kidTip":"one practical tip","adults":"one thing the parents can enjoy there at the same time as the kids","distance":"rough distance or drive time from ${st.loc} center","transport":"nearest public transport (bus/metro/train/ferry stop or taxi rank) with walking minutes, or say none nearby","mapsQuery":"name plus town for Google Maps"}]}`;
+  try{const r=await sample(prompt,{modelTier:'default'});const s=r.text||'',j=JSON.parse(s.slice(s.indexOf('{'),s.lastIndexOf('}')+1));
+    const ps=(j.places||[]).slice(0,6);if(!ps.length)throw 0;
+    $('places').innerHTML=ps.map(p=>`<article class="place"><span class="meta">${esc(p.type)}${p.distance?' · '+esc(p.distance):''}</span><h3>${esc(p.name)}</h3><p>${esc(p.why)}</p><p style="color:#6d6585">${esc(p.kidTip)}</p>${p.adults?`<p style="font-size:14px"><b>${esc(t('grown'))}</b> ${esc(p.adults)}</p>`:''}${p.transport?`<p style="font-size:14px"><b>${esc(t('transport'))}:</b> ${esc(p.transport)}</p>`:''}<a href="${esc('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.mapsQuery||p.name+' '+st.loc))}" target="_blank" rel="noopener">${esc(t('open'))} →</a></article>`).join('');
+    st2.textContent=''}
+  catch(e){if(e&&e.code==='not_granted'){$('askBtn').hidden=true;st2.textContent=t('noClaude')}else st2.textContent=e&&e.code==='rate_limited'?t('rate'):t('askFail')}
+  finally{$('askBtn').disabled=false}}
+$('askBtn').onclick=ask;
+
+// Calendar
+let downloads=null,calKind='google',planEv=[];
+const pad=n=>String(n).padStart(2,'0');
+const stamp=d=>d.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+const isoLocal=d=>d.toISOString().slice(0,19)+'Z';
+function planEvents(){const fl=render.flow||[];
+  return fl.map((e,i)=>{const s=new Date(instant(e.at)),nx=i<fl.length-1?fl[i+1].at:e.at+30;return{title:e.txt,note:(e.note||'')+(e.adult?(e.note?'\n':'')+t('grown')+' '+e.adult:''),s,en:new Date(instant(Math.max(nx,e.at+15)))}})}
+const det=e=>(e.note?e.note+'\n\n':'')+'Little Routes';
+const gUrl=e=>'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.title)+'&dates='+stamp(e.s)+'/'+stamp(e.en)+'&details='+encodeURIComponent(det(e))+(st.loc?'&location='+encodeURIComponent(st.loc):'');
+const oUrl=e=>'https://outlook.live.com/calendar/0/deeplink/compose?path=%2Fcalendar%2Faction%2Fcompose&rru=addevent&subject='+encodeURIComponent(e.title)+'&startdt='+encodeURIComponent(isoLocal(e.s))+'&enddt='+encodeURIComponent(isoLocal(e.en))+'&body='+encodeURIComponent(det(e))+(st.loc?'&location='+encodeURIComponent(st.loc):'');
+const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/([,;])/g,'\\$1');
+function fold(l){const out=[];let cur='',n=0;for(const ch of l){const b=new TextEncoder().encode(ch).length;if(n+b>73){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')}
+function ics(evs){const now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z',L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Little Routes//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:Little Routes'];
+  evs.forEach((e,i)=>{L.push('BEGIN:VEVENT','UID:lr-'+stamp(e.s)+'-'+i+'-'+Math.random().toString(36).slice(2,9)+'@little-routes','DTSTAMP:'+now,'DTSTART:'+stamp(e.s),'DTEND:'+stamp(e.en),'SUMMARY:'+icsEsc(e.title),'DESCRIPTION:'+icsEsc(det(e)));if(st.loc)L.push('LOCATION:'+icsEsc(st.loc));L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsEsc(e.title),'TRIGGER:-PT10M','END:VALARM','END:VEVENT')});
+  L.push('END:VCALENDAR');return L.map(fold).join('\r\n')+'\r\n'}
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip1(name,text){const enc=new TextEncoder(),nm=enc.encode(name),data=enc.encode(text),crc=crc32(data),sz=data.length;
+  const loc=new DataView(new ArrayBuffer(30));[[0,0x04034b50,4],[4,20,2],[6,0x0800,2],[8,0,2],[10,0,2],[12,0x21,2],[14,crc,4],[18,sz,4],[22,sz,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,l])=>l===4?loc.setUint32(o,v,true):loc.setUint16(o,v,true));
+  const cen=new DataView(new ArrayBuffer(46));[[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0x0800,2],[10,0,2],[12,0,2],[14,0x21,2],[16,crc,4],[20,sz,4],[24,sz,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,0,4]].forEach(([o,v,l])=>l===4?cen.setUint32(o,v,true):cen.setUint16(o,v,true));
+  const cOff=30+nm.length+sz,cLen=46+nm.length,end=new DataView(new ArrayBuffer(22));[[0,0x06054b50,4],[4,0,2],[6,0,2],[8,1,2],[10,1,2],[12,cLen,4],[16,cOff,4],[20,0,2]].forEach(([o,v,l])=>l===4?end.setUint32(o,v,true):end.setUint16(o,v,true));
+  return new Blob([loc,nm,data,cen,nm,end])}
+function drawCal(){const L=lang==='el';
+  $('calPick').innerHTML=(NATIVE?[['apple','ical'],['google','gcal'],['outlook','ocal']]:[['google','gcal'],['outlook','ocal'],['apple','acal']]).map(([v,k])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${calKind===v}">${esc(t(k))}</button>`).join('');
+  const stEl=$('calStatus');
+  if(calKind==='apple'){stEl.textContent=t('aHelp');$('gList').innerHTML=`<li><span>${esc(planEv.length+' × '+(L?'βήματα':'steps'))} · ${esc(clock(wall(+planEv[0].s)))}–${esc(clock(wall(+planEv.at(-1).en)))}</span><button class="btn main" type="button" id="appleBtn">${esc(t(NATIVE?'ical':'acal'))} ${NATIVE?'+':'↓'}</button></li>`;$('appleBtn').onclick=saveApple;return}
+  stEl.textContent=t('gHelp');
+  $('gList').innerHTML=planEv.map((e,i)=>`<li><span><time>${clock(wall(+e.s))}</time>${esc(e.title)}</span><a href="${esc(calKind==='google'?gUrl(e):oUrl(e))}" target="_blank" rel="noopener" data-i="${i}">${esc(t('addOne'))}</a></li>`).join('')}
+$('calPick').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;calKind=b.dataset.v;store.set('lr2cal',calKind);drawCal()};
+$('gList').addEventListener('click',e=>{const a=e.target.closest('a[data-i]');if(a)setTimeout(()=>{a.textContent=t('added');a.classList.add('done')},50)});
+async function saveApple(){const stEl=$('calStatus');
+  const nb=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.lrCalendar;
+  if(nb){stEl.textContent=t('nAdding');window.lrNativeResult=r=>{stEl.textContent=r&&r.ok?t('nAdded',{n:r.count}):r&&r.reason==='denied'?t('nDenied'):t('nFail')};nb.postMessage({events:planEv.map(e=>({title:e.title,notes:det(e),start:+e.s,end:+e.en,location:st.loc||''}))});return}
+  if(!downloads){const day=dayKey(+(planEv[0]?.s||new Date())),url=URL.createObjectURL(new Blob([ics(planEv)],{type:'text/calendar;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='little-routes-'+day+'.ics';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);stEl.textContent=t('aOk');return}
+  const day=dayKey(+(planEv[0]?.s||new Date()));
+  try{await downloads.save({filename:'little-routes-'+day+'.zip',data:zip1('little-routes-'+day+'.ics',ics(planEv))});stEl.textContent=t('aOk')}
+  catch(err){const c=err&&err.code;stEl.textContent=c==='declined'?t('aDecl'):c==='rate_limited'?t('aBusy'):t('aNo')}}
+const NATIVE=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.lrCalendar);
+function openCal(){planEv=planEvents();if(!planEv.length)return;calKind=store.get('lr2cal',NATIVE?'apple':'google');
+  const acc={at:Date.now(),loc:st.loc,events:planEv.map(e=>({title:e.title,note:e.note,s:+e.s,en:+e.en}))};store.set('lr2accepted',acc);showAccepted();
+  drawCal();$('calShade').hidden=false;if(!trip||trip.events.length!==planEv.length||trip.events[0].s!==+planEv[0].s)startPlan();setTimeout(()=>$('calPick').querySelector('[aria-pressed=true]')?.focus(),30)}
+function showAccepted(){const a=store.get('lr2accepted',null),el=$('acceptedNote');if(!a||dayKey(a.at)!==dayKey(Date.now())){el.hidden=true;return}el.hidden=false;el.textContent='✓ '+t('acceptedAt',{t:clock(wall(a.at)),n:a.events.length})}
+function closeCal(){$('calShade').hidden=true;$('acceptBtn').focus()}
+$('acceptBtn').onclick=openCal;$('calClose').onclick=closeCal;
+$('calShade').addEventListener('click',e=>{if(e.target.id==='calShade')closeCal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('calShade').hidden)closeCal()});
+const _render=render;render=function(){_render();showAccepted()};
+
+// Live map
+const LIVE_MAP_URL=(window.LR_CONFIG&&LR_CONFIG.liveMapUrl)||'https://efthimisnikolaidis1976.github.io/little-routes-map/';
+let frameKey='';
+let trip=store.get('lr2trip',null),simT=null,playing=false,raf=0,lastSig='';
+if(trip&&dayKey(trip.events[0]?.s||0)!==dayKey(Date.now()))trip=null;
+const fig=$('mapFig'),msvg=$('mapSvg');
+const num=v=>typeof v==='number'&&isFinite(v);
+function hav(a,b){const R=6371,dl=(b.lat-a.lat)*Math.PI/180,dn=(b.lon-a.lon)*Math.PI/180,x=Math.sin(dl/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function schematic(n){return Array.from({length:n+1},(_,i)=>({lat:Math.sin(i*1.3)*0.6+i*0.15,lon:i*0.9}))}
+function parseLoose(x){x=String(x).replace(/```(?:json)?/gi,'');const a=x.indexOf('{');if(a<0)return null;x=x.slice(a);
+  const tryP=y=>{try{return JSON.parse(y)}catch{return null}};let j=tryP(x.slice(0,x.lastIndexOf('}')+1));if(j)return j;
+  for(let k=x.length;k>0&&x.length-k<4000;k=x.lastIndexOf('}',k-1)){if(k<0)break;const head=x.slice(0,k+1);for(const tail of ['',']}','}]}',']}}','"}]}']){j=tryP(head+tail);if(j)return j}}
+  return null}
+async function startPlan(){if($('loc').value.trim()!==st.loc)await setPlace($('loc').value);const ev=planEvents();if(!ev.length)return;stopReplay();
+  const events=ev.map(e=>({title:e.title,s:+e.s,en:+e.en}));
+  trip={events,loc:st.loc,start:{name:st.loc||t('here'),...schematic(events.length)[0]},stops:events.map((e,i)=>({name:e.title,...schematic(events.length)[i+1]})),pois:[],real:false};
+  store.set('lr2trip',trip);drawMap();
+  if(!sample||!st.loc){$('mapStatus').textContent=st.loc?t('mapNoClaude'):t('needLoc');return}
+  $('mapStatus').textContent=t('mapLoading');$('startBtn').disabled=true;
+  const steps=events.map((e,i)=>`${i+1}. ${clock(wall(e.s))}–${clock(wall(e.en))} ${e.title}`).join('\n');
+  const prompt=`You are Little Routes, a local family guide. The family is in ${st.loc}, getting around by ${st.move}. Kids' ages: ${fam.kids.map(k=>k.age).join(', ')}.
+Today's plan:\n${steps}
+Tasks:
+1. "start": the family's starting point = the centre of ${st.loc}${st.place?` (about ${st.place.lat}, ${st.place.lon})`:''}, with lat/lon.
+2. "stops": for EACH numbered step choose ONE specific real place in or near ${st.loc} that fits it (a meal step = a real family-friendly restaurant; a nap-in-car step = a scenic viewpoint or quiet drive destination; a stroller nap = a quiet park or promenade; "wrap up / head back" = the town centre or a family-friendly spot to finish). Keep stops within a sensible ${st.move==='walk'?'walking (under 2 km)':st.move==='transit'?'public transport':'drive (under 40 km)'} distance of each other.
+3. "adults" for each stop: one specific thing the parents can enjoy AT THE SAME TIME as the kids do that step (e.g. a wine bar terrace beside the playground, a local speciality to taste, a viewpoint photo, a bookshop next door) — aligned with the kids, never instead of them.
+3b. "transport" for each stop: the nearest public transport (bus/tram/metro stop, train station, ferry or taxi rank) with its name and walking minutes, e.g. "Bus stop Syntagma, 3 min walk · taxi rank at the harbour". If there is none nearby, say so and suggest the best alternative.
+4. "pois": for each leg (leg 1 = start→stop 1, leg 2 = stop 1→stop 2, ...) list 1-3 real points of interest you would pass or see on the way (landmarks, castles, fountains, beaches, harbours, statues, viewpoints, animals) with a one-sentence fun fact a child would love.
+Give approximate but realistic lat/lon (decimal degrees) for everything. Only use places you are confident exist. Answer names and facts in ${lang==='el'?'Greek':'English'}.
+Reply with ONLY JSON: {"start":{"name":"","lat":0,"lon":0},"stops":[{"step":1,"name":"","lat":0,"lon":0,"why":"","adults":"","transport":""}],"pois":[{"leg":1,"name":"","lat":0,"lon":0,"fact":""}]}`;
+  const N=v=>typeof v==='string'?parseFloat(v.replace(',','.')):v;
+  const okp=p=>p&&num(N(p.lat))&&num(N(p.lon))&&Math.abs(N(p.lat))<=90&&Math.abs(N(p.lon))<=180&&!(N(p.lat)===0&&N(p.lon)===0);
+  const pick=(j)=>{const S0=j.start||j.origin;if(!okp(S0))throw{code:'no_start'};const start={name:String(S0.name||st.loc).slice(0,80),lat:N(S0.lat),lon:N(S0.lon)};
+    const arr=Array.isArray(j.stops)?j.stops:[];
+    let stops=events.map((e,i)=>{const m=arr.find(q=>Number(q.step)===i+1)||arr[i];return okp(m)&&hav(start,{lat:N(m.lat),lon:N(m.lon)})<150?{name:String(m.name||e.title).slice(0,80),why:String(m.why||'').slice(0,200),transport:String(m.transport||'').slice(0,200),adults:String(m.adults||'').slice(0,200),lat:N(m.lat),lon:N(m.lon),step:e.title}:null});
+    if(stops.filter(Boolean).length<Math.ceil(stops.length/2))throw{code:'few_stops'};
+    stops=stops.map((q,i)=>{if(q)return q;const prev=stops.slice(0,i).reverse().find(Boolean)||start,next=stops.slice(i+1).find(Boolean)||prev;return{name:events[i].title,why:'',transport:'',adults:'',lat:(prev.lat+next.lat)/2+0.002,lon:(prev.lon+next.lon)/2+0.002,step:events[i].title}});
+    const pois=(Array.isArray(j.pois)?j.pois:[]).map(q=>({...q,leg:Number(q.leg)})).filter(q=>okp(q)&&Number.isInteger(q.leg)&&q.leg>=1&&q.leg<=stops.length&&hav(start,{lat:N(q.lat),lon:N(q.lon)})<150).slice(0,14).map(q=>({leg:q.leg-1,name:String(q.name).slice(0,80),fact:String(q.fact||'').slice(0,220),lat:N(q.lat),lon:N(q.lon)}));
+    return{start,stops,pois}};
+  let lastErr=null;
+  for(const attempt of [0,1]){
+    try{const pr=attempt?prompt.replace(/\n4\. "pois"[^\n]*/,'\n4. "pois": at most 1 per leg, fact under 12 words.').replace('Only use places','Keep every text field under 15 words. Only use places'):prompt;
+      const r=await sample(pr,{modelTier:'default',cache:false}),j=parseLoose(r.text||'');if(!j)throw{code:r.truncated?'truncated':'bad_json'};
+      const got=pick(j);trip={events,loc:st.loc,...got,real:true};store.set('lr2trip',trip);$('mapStatus').textContent='';lastErr=null;break}
+    catch(e){lastErr=e;if(e&&(e.code==='rate_limited'||e.code==='not_granted'))break}}
+  if(lastErr){const c=lastErr&&lastErr.code;$('mapStatus').textContent=c==='rate_limited'?t('rate'):c==='not_granted'?t('mapNoClaude'):t('mapFail')+(c?' ('+String(c).slice(0,30)+')':'')}
+  $('startBtn').disabled=false;lastSig='';drawMap()}
+function travelWin(e){return Math.min(15*60000,0.25*(e.en-e.s))}
+function stateAt(T){const ev=trip.events;if(T<ev[0].s)return{phase:'before',leg:0,u:0};
+  for(let i=0;i<ev.length;i++){const e=ev[i],tw=travelWin(e);if(T<e.s+tw&&T>=e.s)return{phase:'travel',leg:i,u:(T-e.s)/tw,i};if(T>=e.s&&T<e.en)return{phase:'at',leg:i,u:1,i}}
+  return{phase:'done',leg:ev.length-1,u:1,i:ev.length-1}}
+function layout(){const W=fig.clientWidth,H=fig.clientHeight,pts=[trip.start,...trip.stops,...trip.pois];
+  const lat0=pts.reduce((a,p)=>a+p.lat,0)/pts.length,k=Math.cos(lat0*Math.PI/180);
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;for(const p of pts){const x=p.lon*k,y=-p.lat;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+  const pad=W<520?36:64,sc=Math.min((W-2*pad)/Math.max(x1-x0,1e-4),(H-2*pad)/Math.max(y1-y0,1e-4)),ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
+  return p=>[ox+(p.lon*k-x0)*sc,oy+(-p.lat-y0)*sc]}
+function bez(a,b,i){const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],f=(i%2?-1:1)*0.18;return[a,[mx-dy*f,my+dx*f],b]}
+const bAt=([a,c,b],u)=>[(1-u)**2*a[0]+2*(1-u)*u*c[0]+u*u*b[0],(1-u)**2*a[1]+2*(1-u)*u*c[1]+u*u*b[1]];
+function chordU(a,b,p){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1;return Math.max(0.05,Math.min(0.95,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L))}
+function curT(){return simT??Date.now()}
+function drawMap(){const has=!!trip;if(!playing)$('replayBtn').textContent=t(simT==null?'replay':'liveBtn');$('replayBtn').hidden=!has;$('scrub').parentElement.hidden=!has;$('startBtn').textContent=t(has?'restart':'startPlan');
+  if(!has){msvg.innerHTML='';$('nowCard').innerHTML=`<p class="mnote" style="font-size:16px">${esc(t('noPlan'))}</p>`;$('stopList').innerHTML='';$('passCard').hidden=true;$('navLink').hidden=true;$('mapNote').textContent='';return}
+  const W=fig.clientWidth,H=fig.clientHeight;if(!W||!H)return;
+  const P=layout(),A=[trip.start,...trip.stops].map(P),legs=trip.stops.map((_,i)=>bez(A[i],A[i+1],i));
+  const T=curT(),S=stateAt(T),ev=trip.events,small=W<520;
+  const legDone=i=>i<S.leg||(i===S.leg&&S.phase!=='travel'&&S.phase!=='before');
+  const pois=trip.pois.map(q=>{const p=P(q),l=legs[q.leg];return{...q,p,u:chordU(l[0],l[2],p)}});
+  const passed=q=>q.leg<S.leg||(q.leg===S.leg&&(S.phase==='at'||S.phase==='done'||(S.phase==='travel'&&S.u>=q.u)));
+  const near=pois.filter(q=>q.leg===S.leg&&S.phase==='travel'&&Math.abs(S.u-q.u)<0.22).sort((a,b)=>Math.abs(S.u-a.u)-Math.abs(S.u-b.u))[0];
+  const mk=S.phase==='travel'?bAt(legs[S.leg],S.u):S.phase==='before'?A[0]:A[S.leg+1];
+  let g=`<defs><pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.4" fill="currentColor" opacity=".18"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#dots)" style="color:var(--soft)"/>`;
+  g+=`<g transform="translate(${W-34} 34)" opacity=".55"><circle r="16" fill="none" stroke="currentColor" style="color:var(--soft)"/><path d="M0-12 L4 0 L0 12 L-4 0z" fill="var(--tom)"/><text y="-20" text-anchor="middle" font-size="11" fill="currentColor" style="color:var(--soft)">N</text></g>`;
+  legs.forEach((l,i)=>{const d=`M${l[0]} Q${l[1]} ${l[2]}`;g+=`<path d="${d}" fill="none" stroke="var(--line)" stroke-width="9" stroke-linecap="round"/>`;
+    if(legDone(i))g+=`<path d="${d}" fill="none" stroke="var(--tom)" stroke-width="5" stroke-linecap="round"/>`;
+    else if(i===S.leg&&S.phase==='travel'){const pts=[];for(let k=0;k<=24;k++)pts.push(bAt(l,S.u*k/24));g+=`<path d="${d}" fill="none" stroke="var(--tom)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/><polyline points="${pts.join(' ')}" fill="none" stroke="var(--tom)" stroke-width="5" stroke-linecap="round"/>`}
+    else g+=`<path d="${d}" fill="none" stroke="var(--tom)" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".7"/>`});
+  pois.forEach(q=>{const on=passed(q),hot=near&&near.name===q.name;const[x,y]=q.p;
+    g+=`<g class="poi" style="transform:scale(${hot?1.35:on?1:.8});opacity:${on||hot?1:.45}"><path d="M${x} ${y-14} l3.5 7 7.5 1-5.5 5 1.5 7.5-7-3.8-7 3.8 1.5-7.5-5.5-5 7.5-1z" fill="${on||hot?'var(--sun)':'var(--card)'}" stroke="#b8860b" stroke-width="1.5"/></g>`;
+    if(!small&&(hot||on))g+=`<text x="${x+12}" y="${y+4}" font-size="12" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="4">${esc(q.name)}</text>`});
+  A.forEach(([x,y],i)=>{const done=i===0?S.phase!=='before':legDone(i-1),cur=i>0&&(S.phase==='at')&&S.leg===i-1;
+    g+=`<circle cx="${x}" cy="${y}" r="${i?15:11}" fill="${cur?'var(--plum)':done?'var(--tom)':'var(--card)'}" stroke="${cur?'var(--sun)':'var(--tom)'}" stroke-width="3"/><text x="${x}" y="${y+4.5}" text-anchor="middle" font-size="12" font-weight="700" fill="${cur||done?'#fff':'var(--ink)'}">${i||'•'}</text>`;
+    if(!small){const nm=i?trip.stops[i-1].name:trip.start.name;g+=`<text x="${x}" y="${y+32}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)" paint-order="stroke" stroke="var(--bg)" stroke-width="5">${esc(nm.length>28?nm.slice(0,27)+'…':nm)}</text>`}});
+  const veh=(st.move==='walk'||(S.phase==='travel'&&false))?`<circle r="13" fill="var(--sun)" stroke="#2a2540" stroke-width="3"/><circle cx="-4" cy="-3" r="1.8" fill="#2a2540"/><circle cx="4" cy="-3" r="1.8" fill="#2a2540"/><path d="M-5 2 a5.5 5.5 0 0 0 10 0" stroke="#2a2540" stroke-width="2.5" fill="none" stroke-linecap="round"/>`:`<rect x="-15" y="-9" width="30" height="16" rx="6" fill="var(--sun)" stroke="#2a2540" stroke-width="2.5"/><circle cx="-8" cy="8" r="4" fill="#2a2540"/><circle cx="8" cy="8" r="4" fill="#2a2540"/>`;
+  g+=`<g transform="translate(${mk[0]} ${mk[1]-(S.phase==='travel'?0:26)})"><ellipse cy="14" rx="14" ry="3" fill="#000" opacity=".2"/>${veh}</g>`;
+  msvg.innerHTML=g;
+  // side card
+  const tm=ms=>clock(wall(ms));
+  const nameOf=i=>trip.stops[i].name;
+  let now='';if(S.phase==='before')now=`<div class="nowc"><small>${esc(t('startsAt',{t:tm(ev[0].s)}))}</small><b>${esc(nameOf(0))}</b><span>${esc(ev[0].title)}</span></div>`;
+  else if(S.phase==='done')now=`<div class="nowc"><b>${esc(t('finished'))}</b></div>`;
+  else now=`<div class="nowc"><small>${esc(t(S.phase==='travel'?'onWay':'atStop'))}</small><b>${esc(nameOf(S.leg))}</b><span>${trip.real?esc(ev[S.leg].title):''}${trip.stops[S.leg].why?' — '+esc(trip.stops[S.leg].why):''}</span>${trip.stops[S.leg].adults?`<span class="tline"><b>${esc(t('grown'))}</b> ${esc(trip.stops[S.leg].adults)}</span>`:''}${trip.stops[S.leg].transport?`<span class="tline"><b>${esc(t('transport'))}:</b> ${esc(trip.stops[S.leg].transport)} · <a href="${esc('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((lang==='el'?'στάση λεωφορείου κοντά σε ':'public transport near ')+trip.stops[S.leg].name+', '+(trip.loc||'')))}" target="_blank" rel="noopener">${esc(t('seeMap'))}</a></span>`:''}${ev[S.leg+1]?`<span class="mnote">${esc(t('nextUp',{n:nameOf(S.leg+1),t:tm(ev[S.leg+1].s)}))}</span>`:''}</div>`;
+  // distance
+  const dEl=$('distCard');if(trip.real){const f=st.move==='walk'?1.25:1.35,pts=[trip.start,...trip.stops],L2=trip.stops.map((q,i)=>hav(pts[i],pts[i+1])*f),tot=L2.reduce((a,b)=>a+b,0);
+    let cov=0;L2.forEach((d,i)=>{if(legDone(i))cov+=d;else if(i===S.leg&&S.phase==='travel')cov+=d*S.u});if(S.phase==='done')cov=tot;
+    const km=d=>d<1?Math.round(d*1000)+' m':d.toFixed(d<10?1:0)+' km',pct=tot?Math.round(cov/tot*100):0;
+    dEl.hidden=false;dEl.innerHTML=`<div class="drow"><b>${esc(t('covered'))} ${km(cov)}</b><span>${km(Math.max(0,tot-cov))} ${esc(t('toGo'))} · ${esc(t('total'))} ${km(tot)}</span></div><div class="dbar"><i style="width:${pct}%"></i></div>${st.move==='walk'||st.move==='transit'?`<small>${esc(t('kidSteps',{n:Math.round(tot*1000/0.45).toLocaleString(lang==='el'?'el-GR':'en-GB')}))}</small>`:''}`;
+    trip._legs=L2.map(km)}else{dEl.hidden=true;trip._legs=null}
+  $('nowCard').innerHTML=now;
+  const pc=$('passCard');if(near){pc.hidden=false;pc.innerHTML=`<small>${esc(t('passingNow'))} ★</small><b>${esc(near.name)}</b>${esc(near.fact)}`}else pc.hidden=true;
+  $('stopList').innerHTML=trip.stops.map((q,i)=>{const done=legDone(i)&&!(S.phase==='at'&&S.leg===i),cur=(S.phase==='at'||S.phase==='travel')&&S.leg===i;return `<li class="${cur?'cur':done||S.phase==='done'?'done':''}"><span class="n">${i+1}</span><span>${esc(q.name)}${trip._legs?`<small class="tsmall">${esc(t('legKm',{d:trip._legs[i]}))}</small>`:''}${q.transport?`<small class="tsmall">${esc(q.transport)}</small>`:''}</span><time>${tm(ev[i].s)}</time></li>`}).join('');
+  const nl=$('navLink');if(trip.real){const enc=q=>encodeURIComponent(q.name+', '+(trip.loc||''));const rest=trip.stops.slice(Math.max(0,S.phase==='done'?trip.stops.length-1:S.leg));const dest=rest[rest.length-1],wp=rest.slice(0,-1);
+    nl.href='https://www.google.com/maps/dir/?api=1&destination='+enc(dest)+(wp.length?'&waypoints='+wp.map(enc).join('%7C'):'')+'&travelmode='+(st.move==='walk'?'walking':st.move==='transit'?'transit':'driving');nl.hidden=false}else nl.hidden=true;
+  const ll=$('liveLink');if(trip.real){const r5=x=>Math.round(x*1e5)/1e5,pk={v:1,l:lang,m:st.move,z:(st.place&&st.place.tz)||devTZ,loc:trip.loc||'',s:[trip.start.name,r5(trip.start.lat),r5(trip.start.lon)],st:trip.stops.map((q,i)=>[q.name,r5(q.lat),r5(q.lon),ev[i].s,ev[i].en,q.why||ev[i].title,q.adults||'',q.transport||'']),p:trip.pois.map(q=>[q.leg+1,q.name,r5(q.lat),r5(q.lon),q.fact])};
+    const b64=btoa(unescape(encodeURIComponent(JSON.stringify(pk)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');ll.href=LIVE_MAP_URL+'#t='+b64;ll.hidden=false;
+    const fr=$('liveFrame');if(frameKey!==b64){frameKey=b64;fr.src=LIVE_MAP_URL+'?embed=1&k='+Date.now()%1e6+'#t='+b64}fr.hidden=false;msvg.style.visibility='hidden';
+    try{fr.contentWindow&&fr.contentWindow.postMessage({type:'lr-time',t:simT},'*')}catch{}}else{ll.hidden=true;$('liveFrame').hidden=true;msvg.style.visibility=''}
+  $('mapNote').textContent=trip.real?t('mapSchem'):'';
+  const t0=ev[0].s,t1=ev[ev.length-1].en,sc=$('scrub');if(document.activeElement!==sc)sc.value=Math.round(Math.max(0,Math.min(1,(T-t0)/(t1-t0)))*1000);$('scrubTime').textContent=tm(Math.max(t0,Math.min(t1,T)))}
+function stopReplay(){playing=false;cancelAnimationFrame(raf);$('replayBtn').textContent=t(simT==null?'replay':'liveBtn')}
+$('replayBtn').onclick=()=>{if(!trip)return;if(playing){stopReplay();return}
+  if(simT!=null&&!playing&&$('replayBtn').textContent===t('liveBtn')){simT=null;stopReplay();drawMap();return}
+  const t0=trip.events[0].s-5*60000,t1=trip.events.at(-1).en;let st0=null;const dur=30000;playing=true;$('replayBtn').textContent=t('pause');
+  const step=ts=>{if(!playing)return;if(st0==null)st0=ts-(simT!=null&&simT>t0&&simT<t1?(simT-t0)/(t1-t0)*dur:0);const f=Math.min(1,(ts-st0)/dur);simT=t0+(t1-t0)*f;drawMap();if(f<1)raf=requestAnimationFrame(step);else{playing=false;$('replayBtn').textContent=t('liveBtn')}};raf=requestAnimationFrame(step)};
+$('scrub').addEventListener('input',e=>{if(!trip)return;playing=false;cancelAnimationFrame(raf);const t0=trip.events[0].s,t1=trip.events.at(-1).en;simT=t0+(t1-t0)*e.target.value/1000;$('replayBtn').textContent=t('liveBtn');drawMap()});
+$('startBtn').onclick=startPlan;
+const mapRO=new ResizeObserver(()=>drawMap());mapRO.observe(fig);
+setInterval(()=>{if(!playing&&simT==null)drawMap()},15000);
+const _render2=render;render=function(){_render2();if(!playing)drawMap()};
+
+render();setInterval(()=>render(),60000);
+const API=((window.LR_CONFIG&&LR_CONFIG.apiUrl)||'').replace(/\/$/,'');
+const apiSample=async(prompt,opts={})=>{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),60000);try{const r=await fetch(API+'/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,tier:opts.modelTier||'default'}),signal:ctl.signal});if(r.status===429)throw{code:'rate_limited'};if(!r.ok)throw{code:'http_'+r.status};const j=await r.json();return{text:String(j.text||''),truncated:!!j.truncated}}catch(e){throw e&&e.code?e:{code:'network'}}finally{clearTimeout(tm)}};
+if(!(window.claude&&window.claude.use)&&API)sample=apiSample;
+if(!(window.claude&&window.claude.use)&&!('geolocation' in navigator))$('gpsLoc').hidden=true;
+// Use my location (works outside Claude)
+$('gpsLoc').onclick=()=>{const ch=$('placeChip');if(!('geolocation' in navigator)){ch.textContent=t('locFail');return}ch.classList.add('muted');ch.textContent=t('locating');
+  navigator.geolocation.getCurrentPosition(async pos=>{const la=pos.coords.latitude,lo=pos.coords.longitude;let best=null,bd=1e9;for(const c of CITIES){const d=hav({lat:la,lon:lo},c);if(d<bd){bd=d;best=c}}
+    let place=null;if(sample){try{const r=await sample(`What town or city is at latitude ${la.toFixed(4)}, longitude ${lo.toFixed(4)}? Reply with ONLY JSON: {"name":"town name in ${lang==='el'?'Greek':'English'}","country":"","timezone":"IANA time zone"}`,{modelTier:'quick'});const j=parseLoose(r.text||'');if(j&&j.name&&okTZ(j.timezone))place={name:String(j.name).slice(0,60),country:String(j.country||'').slice(0,60),tz:j.timezone}}catch{}}
+    if(!place&&best&&bd<40)place={name:lang==='el'?best.el:best.n,country:best.c,tz:best.tz};
+    if(!place)place={name:la.toFixed(3)+', '+lo.toFixed(3),country:'',tz:devTZ};
+    st.place={...place,lat:+la.toFixed(5),lon:+lo.toFixed(5)};st.loc=place.name+(place.country?', '+place.country:'');$('loc').value=st.loc;
+    recents=[st.loc,...recents.filter(r=>r!==st.loc)].slice(0,6);store.set('lr2recent',recents);drawRecents();save();render()},
+    ()=>{ch.classList.remove('muted');ch.textContent=t('locFail')},{enableHighAccuracy:false,timeout:15000,maximumAge:300000})};
+let tries=0;const hook=()=>{if(window.claude&&window.claude.use){$('gpsLoc').hidden=true;window.claude.use('sample').then(s=>{sample=s;if(!s)$('askStatus').textContent=''}).catch(()=>{});window.claude.use('downloads').then(d=>{downloads=d}).catch(()=>{})}else if(tries++<20)setTimeout(hook,500)};hook();
+}
+</script>
+</body>
+</html>
